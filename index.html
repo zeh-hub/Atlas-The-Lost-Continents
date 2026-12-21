@@ -1,0 +1,184 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#111319">
+  <meta name="description" content="Atlas: The Lost Continents — An interactive fantasy exploration RPG.">
+  <title>ATLAS — The Lost Continents</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <canvas id="starfield"></canvas>
+  <div class="atmosphere"></div>
+  <div class="grain"></div>
+
+  <div class="loading-screen" id="loader">
+    <div class="loader-symbol">✧</div>
+    <p>CHARTING THE UNKNOWN</p>
+    <div class="loader-line"><span></span></div>
+  </div>
+
+  <div class="app-shell">
+
+    <header class="topbar">
+      <a href="#" class="brand" aria-label="Atlas home">
+        <span class="brand-symbol">A</span>
+        <span>THE CARTOGRAPHICAL SOCIETY</span>
+      </a>
+
+      <div class="top-status">
+        <span class="status-dot"></span>
+        <span>WORLD RECORDS: INCOMPLETE</span>
+      </div>
+    </header>
+
+    <main class="landing">
+
+      <div class="eyebrow">
+        <span></span>
+        AN EXPEDITION INTO THE FORGOTTEN
+        <span></span>
+      </div>
+
+      <div class="compass-container">
+        <div class="compass-ring ring-one"></div>
+        <div class="compass-ring ring-two"></div>
+        <div class="compass-ring ring-three"></div>
+
+        <svg class="compass" viewBox="0 0 200 200"
+          xmlns="http://www.w3.org/2000/svg">
+
+          <circle cx="100" cy="100" r="88"
+            fill="none" stroke="#B7A47F"
+            stroke-width=".8" opacity=".65"/>
+
+          <circle cx="100" cy="100" r="77"
+            fill="none" stroke="#B7A47F"
+            stroke-width=".6" opacity=".4"
+            stroke-dasharray="2 5"/>
+
+          <path d="M100 8 L105 89 L100 100 L95 89 Z"
+            fill="#D5C4A1"/>
+
+          <path d="M100 192 L105 111 L100 100 L95 111 Z"
+            fill="#777F8E"/>
+
+          <path d="M8 100 L89 95 L100 100 L89 105 Z"
+            fill="#777F8E"/>
+
+          <path d="M192 100 L111 95 L100 100 L111 105 Z"
+            fill="#D5C4A1"/>
+
+          <circle cx="100" cy="100" r="5"
+            fill="#D5C4A1"/>
+
+          <circle cx="100" cy="100" r="2"
+            fill="#111319"/>
+
+          <g fill="#C7B995" font-size="9"
+            text-anchor="middle"
+            font-family="Georgia">
+            <text x="100" y="21">N</text>
+            <text x="100" y="190">S</text>
+            <text x="181" y="103">E</text>
+            <text x="19" y="103">W</text>
+          </g>
+
+        </svg>
+
+        <div class="compass-caption">MERIDIAN · 01</div>
+      </div>
+
+      <section class="title-section">
+        <p class="title-overline">THE CHRONICLES OF ELARION</p>
+
+        <h1>ATLAS</h1>
+
+        <div class="title-divider">
+          <span></span>
+          <i>✧</i>
+          <span></span>
+        </div>
+
+        <h2>THE LOST CONTINENTS</h2>
+
+        <p class="tagline">
+          Somewhere, beyond the edge of every map,<br>
+          the world is waiting to be remembered.
+        </p>
+      </section>
+
+      <nav class="main-menu" aria-label="Main menu">
+
+        <button class="menu-button primary" id="newGame">
+          <span class="button-index">I</span>
+          <span>NEW EXPEDITION</span>
+          <span class="button-arrow">↗</span>
+        </button>
+
+        <button class="menu-button" id="continueGame">
+          <span class="button-index">II</span>
+          <span>CONTINUE EXPEDITION</span>
+          <span class="button-arrow">↗</span>
+        </button>
+
+        <button class="menu-button" id="journalButton">
+          <span class="button-index">III</span>
+          <span>THE ARCHIVE</span>
+          <span class="button-arrow">↗</span>
+        </button>
+
+        <button class="menu-button" id="settingsButton">
+          <span class="button-index">IV</span>
+          <span>SETTINGS</span>
+          <span class="button-arrow">↗</span>
+        </button>
+
+        <button class="menu-button" id="creditsButton">
+          <span class="button-index">V</span>
+          <span>CREDITS</span>
+          <span class="button-arrow">↗</span>
+        </button>
+
+      </nav>
+
+      <footer class="landing-footer">
+        <span>EST. 1800 YEARS AFTER THE UNMAKING</span>
+        <span>VOLUME I · THE BEGINNING</span>
+      </footer>
+
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="modalBackdrop">
+    <section class="modal" role="dialog"
+      aria-modal="true" aria-labelledby="modalTitle">
+
+      <button class="modal-close" id="modalClose"
+        aria-label="Close">✕</button>
+
+      <div class="modal-decoration">✧</div>
+
+      <p class="modal-eyebrow" id="modalEyebrow">
+        THE ROYAL CARTOGRAPHICAL SOCIETY
+      </p>
+
+      <h2 id="modalTitle">An Unwritten History</h2>
+
+      <div class="modal-divider"></div>
+
+      <div class="modal-content" id="modalContent"></div>
+
+      <div class="modal-actions" id="modalActions"></div>
+
+    </section>
+  </div>
+
+  <script src="script.js"></script>
+
+</body>
+</html>
