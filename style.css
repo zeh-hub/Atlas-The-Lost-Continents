@@ -1539,3 +1539,39 @@ a:focus-visible,
   .exploration-screen, .field-progress-track span, .exploration-toast { animation:none; transition:none; }
 }
 /* END OF ATLAS VERSION 0.3 STYLESHEET */
+
+
+/* =========================================================
+   VERSION 0.3.1 — ISOMETRIC EXPLORATION PRESENTATION
+========================================================= */
+.iso-field-panel { padding:0 !important; overflow:hidden; background:#111820 !important; border:1px solid rgba(190,174,137,.22); }
+.iso-game-shell { color:#e8e1d2; }
+.iso-hud-top { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:15px 17px; background:linear-gradient(110deg,#171e24,#202923); border-bottom:1px solid rgba(206,190,150,.18); }
+.iso-hud-location { display:flex; align-items:center; gap:10px; min-width:0; }
+.iso-hud-location small,.iso-hud-location strong { display:block; }
+.iso-hud-location small { color:#a9a18e; font-size:8px; letter-spacing:1.5px; margin-bottom:4px; }
+.iso-hud-location strong { font:600 13px Georgia,serif; letter-spacing:1px; }
+.iso-live-dot { width:8px;height:8px;border-radius:50%;background:#9bbd8c;box-shadow:0 0 10px #9bbd8c;flex:none; }
+.iso-hud-stats { display:flex;flex-direction:column;align-items:flex-end;gap:5px;color:#c3b796;font-size:8px;letter-spacing:1px;white-space:nowrap; }
+.iso-viewport { position:relative;height:clamp(350px,64vw,590px);min-height:350px;overflow:hidden;background:#1d292b;touch-action:pan-y; }
+.iso-viewport canvas { width:100%;height:100%;display:block;touch-action:pan-y; }
+.iso-scene-vignette { position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,rgba(5,9,12,.45) 100%); }
+.iso-scene-title { position:absolute;left:16px;bottom:14px;display:flex;flex-direction:column;gap:4px;text-shadow:0 2px 8px #000;pointer-events:none; }
+.iso-scene-title span { font-size:8px;letter-spacing:2px;color:#d5c7a7; }
+.iso-scene-title strong { font:normal 19px Georgia,serif;letter-spacing:1px; }
+.iso-interact-hint { position:absolute;left:50%;top:13px;transform:translateX(-50%);padding:8px 12px;background:rgba(9,14,17,.72);border:1px solid rgba(211,194,151,.25);border-radius:3px;color:#e4d6b4;font-size:8px;letter-spacing:1.1px;text-align:center;white-space:nowrap;pointer-events:none; }
+.iso-object-label { position:absolute;left:50%;top:49px;transform:translateX(-50%);padding:7px 12px;background:rgba(15,19,21,.86);border:1px solid rgba(211,194,151,.45);color:#f0e4c8;font:12px Georgia,serif;white-space:nowrap;pointer-events:none; }
+.iso-controls-row { display:flex;align-items:center;justify-content:space-between;gap:15px;padding:16px 18px;background:#151c21;border-top:1px solid rgba(206,190,150,.14); }
+.iso-joystick-wrap { display:flex;flex-direction:column;align-items:center;gap:5px;color:#aaa28f;font-size:8px;letter-spacing:1.6px; }
+.iso-joystick { width:112px;height:112px;border-radius:50%;position:relative;touch-action:none;background:radial-gradient(circle,#3a4143 0 36%,#252d31 37% 67%,#1b2328 68%);border:1px solid rgba(213,196,161,.34);box-shadow:inset 0 0 18px #111820,0 5px 18px rgba(0,0,0,.3); }
+.iso-stick { position:absolute;left:50%;top:50%;width:42px;height:42px;margin:-21px;border-radius:50%;background:linear-gradient(145deg,#b9aa88,#756d5d);border:1px solid #d6c7a5;box-shadow:0 3px 9px #0b1013;pointer-events:none; }
+.iso-action-stack { display:flex;flex-direction:column;gap:9px;min-width:145px; }
+.iso-interact-button,.iso-exit-button { min-height:43px;padding:10px 13px;border:1px solid #a99670;background:linear-gradient(135deg,#b4a17b,#75684f);color:#171a1b;font-size:9px;font-weight:700;letter-spacing:1.5px; }
+.iso-interact-button:disabled { opacity:.35;filter:grayscale(1); }
+.iso-exit-button { background:transparent;color:#d2c6aa;border-color:rgba(205,190,154,.3); }
+.iso-objectives { padding:13px 17px;background:#1b2428;border-top:1px solid rgba(206,190,150,.13); }
+.iso-objectives>span { display:block;color:#b7a782;font-size:8px;letter-spacing:1.7px;margin-bottom:6px; }
+.iso-objectives>div { color:#d2d0c6;font:12px/1.5 Georgia,serif; }
+.iso-access-note { padding:10px 15px;color:#928e82;background:#11171b;font-size:8px;letter-spacing:.8px;text-align:center;line-height:1.5; }
+@media(max-width:520px) { .iso-hud-top{padding:12px 11px}.iso-hud-stats{font-size:7px}.iso-viewport{height:420px;min-height:360px}.iso-controls-row{padding:13px 12px}.iso-joystick{width:102px;height:102px}.iso-action-stack{min-width:128px}.iso-interact-button,.iso-exit-button{font-size:8px;padding:9px}.iso-scene-title strong{font-size:16px} }
+@media(prefers-reduced-motion:reduce){.iso-live-dot{box-shadow:none}}
