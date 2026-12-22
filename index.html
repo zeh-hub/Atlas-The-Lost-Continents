@@ -1,20 +1,18 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#111319">
-  <meta name="description" content="Atlas: The Lost Continents — An interactive fantasy exploration RPG.">
+  <meta name="description" content="ATLAS: The Lost Continents — An interactive fantasy exploration RPG set in Elarion.">
   <title>ATLAS — The Lost Continents</title>
   <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
-
-  <canvas id="starfield"></canvas>
-  <div class="atmosphere"></div>
-  <div class="grain"></div>
+  <canvas id="starfield" aria-hidden="true"></canvas>
+  <div class="atmosphere" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
 
   <div class="loading-screen" id="loader">
     <div class="loader-symbol">✧</div>
@@ -25,7 +23,7 @@
   <div class="app-shell">
 
     <header class="topbar">
-      <a href="#" class="brand" aria-label="Atlas home">
+      <a href="#" class="brand" id="homeBrand" aria-label="Return to Atlas home">
         <span class="brand-symbol">A</span>
         <span>THE CARTOGRAPHICAL SOCIETY</span>
       </a>
@@ -36,7 +34,8 @@
       </div>
     </header>
 
-    <main class="landing">
+    <!-- VERSION 0.1: MAIN MENU -->
+    <main class="landing" id="landing">
 
       <div class="eyebrow">
         <span></span>
@@ -50,8 +49,7 @@
         <div class="compass-ring ring-three"></div>
 
         <svg class="compass" viewBox="0 0 200 200"
-          xmlns="http://www.w3.org/2000/svg">
-
+          xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <circle cx="100" cy="100" r="88"
             fill="none" stroke="#B7A47F"
             stroke-width=".8" opacity=".65"/>
@@ -63,31 +61,23 @@
 
           <path d="M100 8 L105 89 L100 100 L95 89 Z"
             fill="#D5C4A1"/>
-
           <path d="M100 192 L105 111 L100 100 L95 111 Z"
             fill="#777F8E"/>
-
           <path d="M8 100 L89 95 L100 100 L89 105 Z"
             fill="#777F8E"/>
-
           <path d="M192 100 L111 95 L100 100 L111 105 Z"
             fill="#D5C4A1"/>
 
-          <circle cx="100" cy="100" r="5"
-            fill="#D5C4A1"/>
-
-          <circle cx="100" cy="100" r="2"
-            fill="#111319"/>
+          <circle cx="100" cy="100" r="5" fill="#D5C4A1"/>
+          <circle cx="100" cy="100" r="2" fill="#111319"/>
 
           <g fill="#C7B995" font-size="9"
-            text-anchor="middle"
-            font-family="Georgia">
+            text-anchor="middle" font-family="Georgia">
             <text x="100" y="21">N</text>
             <text x="100" y="190">S</text>
             <text x="181" y="103">E</text>
             <text x="19" y="103">W</text>
           </g>
-
         </svg>
 
         <div class="compass-caption">MERIDIAN · 01</div>
@@ -95,7 +85,6 @@
 
       <section class="title-section">
         <p class="title-overline">THE CHRONICLES OF ELARION</p>
-
         <h1>ATLAS</h1>
 
         <div class="title-divider">
@@ -114,158 +103,65 @@
 
       <nav class="main-menu" aria-label="Main menu">
 
-        <button class="menu-button primary" id="newGame">
+        <button class="menu-button primary" id="newGame" type="button">
           <span class="button-index">I</span>
           <span>NEW EXPEDITION</span>
           <span class="button-arrow">↗</span>
         </button>
 
-        <button class="menu-button" id="continueGame">
+        <button class="menu-button" id="continueGame" type="button">
           <span class="button-index">II</span>
           <span>CONTINUE EXPEDITION</span>
           <span class="button-arrow">↗</span>
         </button>
 
-        <button class="menu-button" id="journalButton">
-          <span class="button-index">III</span>
-          <span>THE ARCHIVE</span>
-          <span class="button-arrow">↗</span>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#111319">
-  <meta name="description" content="Atlas: The Lost Continents — An interactive fantasy exploration RPG.">
-  <title>ATLAS — The Lost Continents</title>
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-
-  <canvas id="starfield"></canvas>
-  <div class="atmosphere"></div>
-  <div class="grain"></div>
-
-  <div class="loading-screen" id="loader">
-    <div class="loader-symbol">✧</div>
-    <p>CHARTING THE UNKNOWN</p>
-    <div class="loader-line"><span></span></div>
-  </div>
-
-  <div class="app-shell">
-
-    <header class="topbar">
-      <a href="#" class="brand" id="homeBrand">
-        <span class="brand-symbol">A</span>
-        <span>THE CARTOGRAPHICAL SOCIETY</span>
-      </a>
-      <div class="top-status">
-        <span class="status-dot"></span>
-        <span>WORLD RECORDS: INCOMPLETE</span>
-      </div>
-    </header>
-
-    <main class="landing" id="landing">
-
-      <div class="eyebrow">
-        <span></span>
-        AN EXPEDITION INTO THE FORGOTTEN
-        <span></span>
-      </div>
-
-      <div class="compass-container">
-        <div class="compass-ring ring-one"></div>
-        <div class="compass-ring ring-two"></div>
-        <div class="compass-ring ring-three"></div>
-
-        <svg class="compass" viewBox="0 0 200 200">
-          <circle cx="100" cy="100" r="88" fill="none"
-            stroke="#B7A47F" stroke-width=".8" opacity=".65"/>
-          <circle cx="100" cy="100" r="77" fill="none"
-            stroke="#B7A47F" stroke-width=".6"
-            stroke-dasharray="2 5" opacity=".4"/>
-          <path d="M100 8 L105 89 L100 100 L95 89Z" fill="#D5C4A1"/>
-          <path d="M100 192 L105 111 L100 100 L95 111Z" fill="#777F8E"/>
-          <path d="M8 100 L89 95 L100 100 L89 105Z" fill="#777F8E"/>
-          <path d="M192 100 L111 95 L100 100 L111 105Z" fill="#D5C4A1"/>
-          <circle cx="100" cy="100" r="5" fill="#D5C4A1"/>
-          <circle cx="100" cy="100" r="2" fill="#111319"/>
-          <g fill="#C7B995" font-size="9" text-anchor="middle" font-family="Georgia">
-            <text x="100" y="21">N</text>
-            <text x="100" y="190">S</text>
-            <text x="181" y="103">E</text>
-            <text x="19" y="103">W</text>
-          </g>
-        </svg>
-        <div class="compass-caption">MERIDIAN · 01</div>
-      </div>
-
-      <section class="title-section">
-        <p class="title-overline">THE CHRONICLES OF ELARION</p>
-        <h1>ATLAS</h1>
-        <div class="title-divider"><span></span><i>✧</i><span></span></div>
-        <h2>THE LOST CONTINENTS</h2>
-        <p class="tagline">
-          Somewhere, beyond the edge of every map,<br>
-          the world is waiting to be remembered.
-        </p>
-      </section>
-
-      <nav class="main-menu" aria-label="Main menu">
-        <button class="menu-button primary" id="newGame">
-          <span class="button-index">I</span>
-          <span>NEW EXPEDITION</span>
-          <span class="button-arrow">↗</span>
-        </button>
-
-        <button class="menu-button" id="continueGame">
-          <span class="button-index">II</span>
-          <span>CONTINUE EXPEDITION</span>
-          <span class="button-arrow">↗</span>
-        </button>
-
-        <button class="menu-button" id="mapButton">
+        <button class="menu-button" id="mapButton" type="button">
           <span class="button-index">III</span>
           <span>EXPLORE THE ATLAS</span>
           <span class="button-arrow">↗</span>
         </button>
 
-        <button class="menu-button" id="journalButton">
+        <button class="menu-button" id="journalButton" type="button">
           <span class="button-index">IV</span>
           <span>THE ARCHIVE</span>
           <span class="button-arrow">↗</span>
         </button>
 
-        <button class="menu-button" id="settingsButton">
+        <button class="menu-button" id="settingsButton" type="button">
           <span class="button-index">V</span>
           <span>SETTINGS</span>
           <span class="button-arrow">↗</span>
         </button>
 
-        <button class="menu-button" id="creditsButton">
+        <button class="menu-button" id="creditsButton" type="button">
           <span class="button-index">VI</span>
           <span>CREDITS</span>
           <span class="button-arrow">↗</span>
         </button>
+
       </nav>
 
       <footer class="landing-footer">
         <span>EST. 1800 YEARS AFTER THE UNMAKING</span>
         <span>VOLUME I · THE BEGINNING</span>
       </footer>
+
     </main>
 
     <!-- VERSION 0.2: INTERACTIVE WORLD MAP -->
-
     <main class="map-screen" id="mapScreen" hidden>
 
       <div class="map-heading">
-        <button class="back-button" id="mapBack">← MAIN MENU</button>
+        <button class="back-button" id="mapBack" type="button">
+          ← MAIN MENU
+        </button>
+
         <div class="map-heading-title">
           <p>THE ROYAL CARTOGRAPHICAL SOCIETY</p>
           <h1>THE WORLD OF ELARION</h1>
           <span>KNOWN GEOGRAPHIES · UNCONFIRMED TERRITORIES</span>
         </div>
+
         <div class="map-progress">
           <span id="mapProgress">0 / 7</span>
           <small>REGIONS SURVEYED</small>
@@ -282,11 +178,15 @@
         <section class="map-main-panel">
 
           <div class="map-toolbar">
-            <span><i class="status-dot"></i> CARTOGRAPHICAL RECORD · ELARION</span>
+            <span>
+              <i class="status-dot"></i>
+              CARTOGRAPHICAL RECORD · ELARION
+            </span>
+
             <div class="zoom-controls">
-              <button id="zoomOut" aria-label="Zoom out">−</button>
-              <button id="zoomReset" aria-label="Reset zoom">⌂</button>
-              <button id="zoomIn" aria-label="Zoom in">+</button>
+              <button id="zoomOut" type="button" aria-label="Zoom out">−</button>
+              <button id="zoomReset" type="button" aria-label="Reset zoom">⌂</button>
+              <button id="zoomIn" type="button" aria-label="Zoom in">+</button>
             </div>
           </div>
 
@@ -312,22 +212,16 @@
                   <stop offset="100%" stop-color="#a49370" stop-opacity="0"/>
                 </linearGradient>
 
-                <pattern id="oceanLines" width="65" height="65" patternUnits="userSpaceOnUse">
+                <pattern id="oceanLines" width="65" height="65"
+                  patternUnits="userSpaceOnUse">
                   <path d="M0 20 Q16 10 32 20 T65 20 M-10 48 Q8 38 26 48 T65 48"
-                    fill="none" stroke="#8a9ba8" stroke-opacity=".09"
-                    stroke-width="1"/>
+                    fill="none" stroke="#8a9ba8"
+                    stroke-opacity=".09" stroke-width="1"/>
                 </pattern>
 
-                <filter id="landShadow" x="-30%" y="-30%" width="160%" height="160%">
+                <filter id="landShadow" x="-30%" y="-30%"
+                  width="160%" height="160%">
                   <feGaussianBlur stdDeviation="8"/>
-                </filter>
-
-                <filter id="glow">
-                  <feGaussianBlur stdDeviation="4" result="blur"/>
-                  <feMerge>
-                    <feMergeNode in="blur"/>
-                    <feMergeNode in="SourceGraphic"/>
-                  </feMerge>
                 </filter>
               </defs>
 
@@ -341,7 +235,6 @@
 
               <g id="mapWorld">
 
-                <!-- Shadows -->
                 <g class="land-shadows" filter="url(#landShadow)">
                   <path d="M210 130 L290 90 370 115 405 175 390 235 330 270 250 245 190 195Z"/>
                   <path d="M390 270 L480 225 555 250 590 325 550 390 465 410 400 365Z"/>
@@ -352,9 +245,10 @@
                   <path d="M850 495 L910 465 950 500 930 555 875 560Z"/>
                 </g>
 
-                <!-- Seven known regions -->
-
-                <g class="map-region" data-region="velmora" tabindex="0" role="button">
+                <!-- VELMORA -->
+                <g class="map-region" data-region="velmora"
+                  tabindex="0" role="button"
+                  aria-label="Velmora, the Crownlands">
                   <path class="land" d="M210 130 L245 104 290 90 320 109 370 115 390 147 405 175 390 205 398 235 360 257 330 270 295 247 250 245 215 222 190 195 178 164Z"/>
                   <path class="land-detail" d="M245 150 Q290 115 340 145 L370 180 330 210 280 205Z"/>
                   <path class="mountains" d="M255 165 l15 -28 15 28 15 -35 18 38 15 -20 18 32"/>
@@ -362,48 +256,65 @@
                   <text class="region-subtitle" x="290" y="240">CROWNLANDS</text>
                 </g>
 
-                <g class="map-region" data-region="thalvere" tabindex="0" role="button">
+                <!-- THALVERE -->
+                <g class="map-region" data-region="thalvere"
+                  tabindex="0" role="button"
+                  aria-label="Thalvere, the Verdant Reach">
                   <path class="land" d="M390 270 L420 250 480 225 520 235 555 250 580 290 590 325 570 360 550 390 510 405 465 410 430 385 400 365 380 325Z"/>
                   <path class="forest" d="M435 285 l10 -19 10 19 12 -25 12 25 12 -19 12 19 12 -24 12 24 12 -15 12 15"/>
                   <text class="region-label" x="485" y="350">THALVERE</text>
                   <text class="region-subtitle" x="485" y="365">VERDANT REACH</text>
                 </g>
 
-                <g class="map-region" data-region="skeldr" tabindex="0" role="button">
+                <!-- SKELDR -->
+                <g class="map-region" data-region="skeldr"
+                  tabindex="0" role="button"
+                  aria-label="Skeldr, the Northern Expanse">
                   <path class="land" d="M100 390 L130 366 180 350 220 370 250 390 260 430 245 465 210 495 190 510 145 497 115 480 90 440Z"/>
                   <path class="mountains" d="M125 410 l17 -32 17 32 18 -38 18 38 16 -25 18 25"/>
                   <text class="region-label" x="174" y="460">SKELDR</text>
                   <text class="region-subtitle" x="174" y="475">NORTHERN EXPANSE</text>
                 </g>
 
-                <g class="map-region" data-region="qadara" tabindex="0" role="button">
+                <!-- QADARA -->
+                <g class="map-region" data-region="qadara"
+                  tabindex="0" role="button"
+                  aria-label="Qadara, the Sunken Sands">
                   <path class="land" d="M650 125 L690 100 730 90 770 105 815 120 850 155 845 190 820 220 800 250 755 260 710 245 675 220 650 195 635 160Z"/>
                   <path class="desert-lines" d="M690 145 Q735 120 780 155 M685 180 Q735 155 795 190 M710 215 Q755 190 810 220"/>
                   <text class="region-label" x="745" y="190">QADARA</text>
                   <text class="region-subtitle" x="745" y="205">SUNKEN SANDS</text>
                 </g>
 
-                <g class="map-region" data-region="iskara" tabindex="0" role="button">
+                <!-- ISKARA -->
+                <g class="map-region" data-region="iskara"
+                  tabindex="0" role="button"
+                  aria-label="Iskara, the Shattered Isles">
                   <path class="land" d="M680 340 L720 320 760 305 800 320 850 345 870 380 860 425 830 450 800 470 755 455 710 440 680 405 665 370Z"/>
                   <path class="island-detail" d="M710 360 l12 -13 10 13 -10 12Z M760 390 l15 -18 12 18 -12 14Z M810 365 l12 -15 11 15 -11 12Z"/>
                   <text class="region-label" x="765" y="425">ISKARA</text>
                   <text class="region-subtitle" x="765" y="440">SHATTERED ISLES</text>
                 </g>
 
-                <g class="map-region" data-region="nocthara" tabindex="0" role="button">
+                <!-- NOCTHARA -->
+                <g class="map-region" data-region="nocthara"
+                  tabindex="0" role="button"
+                  aria-label="Nocthara, the Gloaming Province">
                   <path class="land" d="M400 475 L430 455 475 440 510 460 535 480 540 515 520 545 485 565 450 570 415 550 390 535 380 505Z"/>
                   <path class="forest" d="M415 500 l12 -23 12 23 12 -29 12 29 12 -20 12 20 12 -27 12 27"/>
                   <text class="region-label" x="460" y="530">NOCTHARA</text>
                   <text class="region-subtitle" x="460" y="545">GLOAMING PROVINCE</text>
                 </g>
 
-                <g class="map-region" data-region="astraven" tabindex="0" role="button">
+                <!-- ASTRAVEN -->
+                <g class="map-region" data-region="astraven"
+                  tabindex="0" role="button"
+                  aria-label="Astraven, the Open Reach">
                   <path class="land" d="M850 495 L875 480 910 465 940 480 950 510 940 540 920 560 885 565 860 550 840 525Z"/>
                   <text class="region-label" x="895" y="525">ASTRAVEN</text>
                   <text class="region-subtitle" x="895" y="540">OPEN REACH</text>
                 </g>
 
-                <!-- Small islands -->
                 <g class="small-islands">
                   <path d="M335 330 l15 -8 12 12 -10 12 -17 -5Z"/>
                   <path d="M600 175 l12 -8 10 12 -8 11 -14 -4Z"/>
@@ -412,29 +323,37 @@
                   <path d="M940 300 l10 -7 9 9 -8 9 -11 -3Z"/>
                 </g>
 
-                <!-- Five concealed continental anomalies -->
-                <g class="lost-anomaly" data-lost="0" tabindex="0" role="button">
+                <!-- Five unidentified anomalies -->
+                <g class="lost-anomaly" data-lost="0"
+                  tabindex="0" role="button" aria-label="Unidentified anomaly">
                   <ellipse cx="505" cy="105" rx="48" ry="20"/>
                   <text x="505" y="109">?</text>
                 </g>
-                <g class="lost-anomaly" data-lost="1" tabindex="0" role="button">
+
+                <g class="lost-anomaly" data-lost="1"
+                  tabindex="0" role="button" aria-label="Unidentified anomaly">
                   <ellipse cx="90" cy="250" rx="37" ry="25"/>
                   <text x="90" y="254">?</text>
                 </g>
-                <g class="lost-anomaly" data-lost="2" tabindex="0" role="button">
+
+                <g class="lost-anomaly" data-lost="2"
+                  tabindex="0" role="button" aria-label="Unidentified anomaly">
                   <ellipse cx="600" cy="550" rx="42" ry="24"/>
                   <text x="600" y="554">?</text>
                 </g>
-                <g class="lost-anomaly" data-lost="3" tabindex="0" role="button">
+
+                <g class="lost-anomaly" data-lost="3"
+                  tabindex="0" role="button" aria-label="Unidentified anomaly">
                   <ellipse cx="900" cy="260" rx="32" ry="22"/>
                   <text x="900" y="264">?</text>
                 </g>
-                <g class="lost-anomaly" data-lost="4" tabindex="0" role="button">
+
+                <g class="lost-anomaly" data-lost="4"
+                  tabindex="0" role="button" aria-label="Unidentified anomaly">
                   <ellipse cx="300" cy="590" rx="34" ry="20"/>
                   <text x="300" y="594">?</text>
                 </g>
 
-                <!-- Compass -->
                 <g class="map-compass" transform="translate(920 90)">
                   <circle r="36"/>
                   <path d="M0 -28 L7 0 0 8 -7 0Z" fill="#d8c59b"/>
@@ -458,6 +377,7 @@
         </section>
 
         <aside class="map-info-panel" id="mapInfoPanel">
+
           <div class="panel-topline">
             <span>FIELD NOTES</span>
             <span>NO. 001</span>
@@ -467,12 +387,10 @@
             <div class="empty-map-symbol">✧</div>
             <h2>THE KNOWN WORLD</h2>
             <p class="panel-description">
-              Seven recognized regions are recorded in the
-              archives of Elarion.
+              Seven recognized regions are recorded in the archives of Elarion.
             </p>
             <p class="panel-description">
-              Select a region on the map to examine its
-              geographical records.
+              Select a region on the map to examine its geographical records.
             </p>
           </div>
 
@@ -480,8 +398,8 @@
             <span>THE CARTOGRAPHICAL SOCIETY</span>
             <span>ELARION · VOL. I</span>
           </div>
-        </aside>
 
+        </aside>
       </div>
 
       <div class="map-footer">
@@ -493,17 +411,23 @@
 
   </div>
 
-  <!-- Shared modal -->
-  <div class="modal-backdrop" id="modalBackdrop">
+  <!-- SHARED MODAL -->
+  <div class="modal-backdrop" id="modalBackdrop"
+    aria-hidden="true">
+
     <section class="modal" role="dialog" aria-modal="true"
       aria-labelledby="modalTitle">
-      <button class="modal-close" id="modalClose" aria-label="Close">✕</button>
+
+      <button class="modal-close" id="modalClose"
+        type="button" aria-label="Close">✕</button>
+
       <div class="modal-decoration">✧</div>
       <p class="modal-eyebrow" id="modalEyebrow">THE ARCHIVES</p>
       <h2 id="modalTitle">An Unwritten History</h2>
       <div class="modal-divider"></div>
       <div class="modal-content" id="modalContent"></div>
       <div class="modal-actions" id="modalActions"></div>
+
     </section>
   </div>
 
