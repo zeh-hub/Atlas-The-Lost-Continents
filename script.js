@@ -1,16 +1,15 @@
+"use strict";
 
 /* =========================================================
    ATLAS: THE LOST CONTINENTS
-   VERSION 0.2 — THE WORLD MAP
-   Complete, cleaned script.js
-   ========================================================= */
-
-"use strict";
+   VERSION 0.1 + VERSION 0.2
+   Main application script
+========================================================= */
 
 
 /* =========================================================
-   1. REGION DATA
-   ========================================================= */
+   1. DATA
+========================================================= */
 
 const atlasRegions = {
   velmora: {
@@ -78,12 +77,10 @@ const atlasRegions = {
 };
 
 
-/* =========================================================
-   2. HIDDEN ANOMALIES
-   ========================================================= */
-
-// These are the five lost continents.
-// Their identities are deliberately NOT shown on the map.
+/*
+  The identities of the five lost continents remain hidden.
+  The player only sees unidentified anomalies at this stage.
+*/
 
 const lostContinents = [
   "Aurelia",
@@ -103,34 +100,59 @@ const anomalyMessages = [
 
 
 /* =========================================================
-   3. SAVE SYSTEM
-   ========================================================= */
+   2. STORAGE
+========================================================= */
 
-const ATLAS_MAP_SAVE_KEY = "atlas_world_map_v1";
+const MAP_SAVE_KEY = "atlas_world_map_v1";
+const EXPEDITION_SAVE_KEY = "atlas_expedition_v1";
+const SETTINGS_SAVE_KEY = "atlas_settings_v1";
 
 let atlasMapSave = {
   surveyedRegions: [],
   selectedRegion: null
 };
 
-function loadAtlasMapSave() {
+let expeditionSave = null;
+
+let atlasSettings = {
+  reducedMotion: false
+};
+
+
+function readStorage(key) {
   try {
-    const savedData = localStorage.getItem(ATLAS_MAP_SAVE_KEY);
+    return localStorage.getItem(key);
+  } catch (error) {
+    console.warn("ATLAS: Browser storage is unavailable.", error);
+    return null;
+  }
+}
 
-    if (!savedData) {
-      atlasMapSave = {
-        surveyedRegions: [],
-        selectedRegion: null
-      };
-      return;
-    }
 
-    const parsed = JSON.parse(savedData);
+function writeStorage(key, value) {
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch (error) {
+    console.warn("ATLAS: Could not save data.", error);
+    return false;
+  }
+}
 
-    if (!parsed || typeof parsed !== "object") {
-      throw new Error("Invalid map save data.");
-    }
 
+function loadAtlasMapSave() {
+  const raw = readStorage(MAP_SAVE_KEY);
+
+  if (!raw) {
+    atlasMapSave = {
+      surveyedRegions: [],
+      selectedRegion: null
+    };
+    return;
+  }
+
+  try {
+    const parsed = JSON.parse(raw);
     const validRegions = Object.keys(atlasRegions);
 
     atlasMapSave = {
@@ -148,7 +170,7 @@ function loadAtlasMapSave() {
     };
 
   } catch (error) {
-    console.warn("ATLAS: Map save could not be loaded.", error);
+    console.warn("ATLAS: Invalid map save data.", error);
 
     atlasMapSave = {
       surveyedRegions: [],
@@ -157,499 +179,651 @@ function loadAtlasMapSave() {
   }
 }
 
-function saveAtlasMap() {
-  try {
-    localStorage.setItem(
-      ATLAS_MAP_SAVE_KEY,
-      JSON.stringify(atlasMapSave)
-    );
 
-    return true;
+function saveAtlasMap() {
+  return writeStorage(
+    MAP_SAVE_KEY,
+    JSON.stringify(atlasMapSave)
+  );
+}
+
+
+function loadExpeditionSave() {
+  const raw = readStorage(EXPEDITION_SAVE_KEY);
+
+  if (!raw) {
+    expeditionSave = null;
+    return;
+  }
+
+  try {
+    const parsed = JSON.parse(raw);
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      typeof parsed.createdAt === "string"
+    ) {
+      expeditionSave = parsed;
+    } else {
+      expeditionSave = null;
+    }
 
   } catch (error) {
-    console.warn("ATLAS: Map progress could not be saved.", error);
-    return false;
+    console.warn("ATLAS: Expedition save could not be loaded.", error);
+    expeditionSave = null;
   }
 }
 
 
+function saveExpedition() {
+  if (!expeditionSave) return false;
+
+  return writeStorage(
+    EXPEDITION_SAVE_KEY,
+    JSON.stringify(expeditionSave)
+  );
+}
+
+
+function loadSettings() {
+  const raw = readStorage(SETTINGS_SAVE_KEY);
+
+  if (!raw) return;
+
+  try {
+    const parsed = JSON.parse(raw);
+
+    atlasSettings.reducedMotion =
+      Boolean(parsed.reducedMotion);
+
+  } catch (error) {
+    console.warn("ATLAS: Settings could not be loaded.", error);
+  }
+}
+
+
+function saveSettings() {
+  writeStorage(
+    SETTINGS_SAVE_KEY,
+    JSON.stringify(atlasSettings)
+  );
+}
+
+
 /* =========================================================
-   4. ELEMENT REFERENCES
-   ========================================================= */
+   3. DOM REFERENCES
+========================================================= */
 
-const mapButton = document.getElementById("mapButton");
-const mapBack = document.getElementById("mapBack");
+const elements = {
+  loader: document.getElementById("loader"),
 
-const mapScreen = document.getElementById("mapScreen");
-const mapProgress = document.getElementById("mapProgress");
-const mapDetails = document.getElementById("mapDetails");
+  landing: document.getElementById("landing"),
+  mapScreen: document.getElementById("mapScreen"),
 
-const mapViewport = document.getElementById("mapViewport");
-const mapWorld = document.getElementById("mapWorld");
+  homeBrand: document.getElementById("homeBrand"),
 
-const zoomIn = document.getElementById("zoomIn");
-const zoomOut = document.getElementById("zoomOut");
-const zoomReset = document.getElementById("zoomReset");
+  newGame: document.getElementById("newGame"),
+  continueGame: document.getElementById("continueGame"),
+  mapButton: document.getElementById("mapButton"),
+  journalButton: document.getElementById("journalButton"),
+  settingsButton: document.getElementById("settingsButton"),
+  creditsButton: document.getElementById("creditsButton"),
 
-const homeBrand = document.getElementById("homeBrand");
+  mapBack: document.getElementById("mapBack"),
+  mapProgress: document.getElementById("mapProgress"),
+  mapDetails: document.getElementById("mapDetails"),
+
+  mapViewport: document.getElementById("mapViewport"),
+  worldMap: document.getElementById("worldMap"),
+  mapWorld: document.getElementById("mapWorld"),
+
+  zoomIn: document.getElementById("zoomIn"),
+  zoomOut: document.getElementById("zoomOut"),
+  zoomReset: document.getElementById("zoomReset"),
+
+  modalBackdrop: document.getElementById("modalBackdrop"),
+  modalClose: document.getElementById("modalClose"),
+  modalEyebrow: document.getElementById("modalEyebrow"),
+  modalTitle: document.getElementById("modalTitle"),
+  modalContent: document.getElementById("modalContent"),
+  modalActions: document.getElementById("modalActions"),
+
+  starfield: document.getElementById("starfield")
+};
 
 
 /* =========================================================
-   5. GENERAL HELPERS
-   ========================================================= */
+   4. GENERAL HELPERS
+========================================================= */
 
-function setElementVisibility(element, visible) {
+function setVisible(element, visible) {
   if (!element) return;
 
   element.hidden = !visible;
 }
 
-function setElementText(element, value) {
-  if (!element) return;
 
-  element.textContent = value;
+function makeParagraph(text, className = "") {
+  const paragraph = document.createElement("p");
+
+  paragraph.textContent = text;
+
+  if (className) {
+    paragraph.className = className;
+  }
+
+  return paragraph;
+}
+
+
+function makeActionButton(label, callback, secondary = false) {
+  const button = document.createElement("button");
+
+  button.type = "button";
+  button.className = secondary
+    ? "modal-action secondary"
+    : "modal-action";
+
+  button.textContent = label;
+
+  button.addEventListener("click", callback);
+
+  return button;
 }
 
 
 /* =========================================================
-   6. NAVIGATION
-   ========================================================= */
+   5. MODAL SYSTEM
+========================================================= */
 
-function openWorldMap() {
-  if (!mapScreen) {
-    console.error("ATLAS: Map screen not found.");
-    return;
+let previousModalFocus = null;
+
+
+function showModal(eyebrow, title, content, actions = []) {
+  const backdrop = elements.modalBackdrop;
+
+  if (!backdrop) return;
+
+  previousModalFocus = document.activeElement;
+
+  elements.modalEyebrow.textContent = eyebrow;
+  elements.modalTitle.textContent = title;
+
+  elements.modalContent.replaceChildren();
+  elements.modalActions.replaceChildren();
+
+  if (Array.isArray(content)) {
+    content.forEach(item => {
+      elements.modalContent.appendChild(
+        makeParagraph(item)
+      );
+    });
+  } else if (content instanceof Node) {
+    elements.modalContent.appendChild(content);
+  } else {
+    elements.modalContent.appendChild(
+      makeParagraph(String(content))
+    );
   }
 
-  // Hide the existing landing/menu screen.
-  const landingScreen = document.getElementById("landingScreen");
-  const mainMenu = document.getElementById("mainMenu");
+  actions.forEach(action => {
+    elements.modalActions.appendChild(
+      makeActionButton(
+        action.label,
+        action.callback,
+        action.secondary
+      )
+    );
+  });
 
-  setElementVisibility(landingScreen, false);
-  setElementVisibility(mainMenu, false);
+  backdrop.classList.add("open");
+  backdrop.setAttribute("aria-hidden", "false");
 
-  // Display the map.
-  setElementVisibility(mapScreen, true);
+  elements.modalClose.focus();
+}
+
+
+function closeModal() {
+  const backdrop = elements.modalBackdrop;
+
+  if (!backdrop) return;
+
+  backdrop.classList.remove("open");
+  backdrop.setAttribute("aria-hidden", "true");
+
+  if (
+    previousModalFocus &&
+    typeof previousModalFocus.focus === "function"
+  ) {
+    previousModalFocus.focus();
+  }
+}
+
+
+elements.modalClose?.addEventListener("click", closeModal);
+
+
+elements.modalBackdrop?.addEventListener("click", event => {
+  if (event.target === elements.modalBackdrop) {
+    closeModal();
+  }
+});
+
+
+document.addEventListener("keydown", event => {
+  if (
+    event.key === "Escape" &&
+    elements.modalBackdrop?.classList.contains("open")
+  ) {
+    closeModal();
+  }
+});
+
+
+/* =========================================================
+   6. LOADING SCREEN
+========================================================= */
+
+function finishLoading() {
+  if (!elements.loader) return;
+
+  elements.loader.classList.add("hidden");
+
+  window.setTimeout(() => {
+    elements.loader.hidden = true;
+  }, 750);
+}
+
+
+/* =========================================================
+   7. MAIN NAVIGATION
+========================================================= */
+
+function openMainMenu() {
+  setVisible(elements.mapScreen, false);
+  setVisible(elements.landing, true);
+
+  resetMapView();
+
+  window.scrollTo({
+    top: 0,
+    behavior: atlasSettings.reducedMotion ? "instant" : "smooth"
+  });
+}
+
+
+function openWorldMap() {
+  setVisible(elements.landing, false);
+  setVisible(elements.mapScreen, true);
 
   loadAtlasMapSave();
   updateMapProgress();
 
   if (atlasMapSave.selectedRegion) {
-    selectAtlasRegion(atlasMapSave.selectedRegion);
+    selectAtlasRegion(atlasMapSave.selectedRegion, false);
   } else {
     showMapWelcome();
   }
 
   resetMapView();
+
+  window.scrollTo({
+    top: 0,
+    behavior: atlasSettings.reducedMotion ? "instant" : "smooth"
+  });
 }
 
-function returnToMenu() {
-  setElementVisibility(mapScreen, false);
 
-  const landingScreen = document.getElementById("landingScreen");
-  const mainMenu = document.getElementById("mainMenu");
+elements.mapButton?.addEventListener("click", openWorldMap);
 
-  // Restore whichever menu elements exist.
-  setElementVisibility(landingScreen, true);
-  setElementVisibility(mainMenu, true);
-}
+elements.mapBack?.addEventListener("click", openMainMenu);
+
+elements.homeBrand?.addEventListener("click", event => {
+  event.preventDefault();
+  openMainMenu();
+});
 
 
 /* =========================================================
-   7. MAP WELCOME PANEL
-   ========================================================= */
+   8. NEW EXPEDITION
+========================================================= */
+
+function startNewExpedition() {
+  expeditionSave = {
+    createdAt: new Date().toISOString(),
+    currentChapter: 0,
+    currentLocation: "Velmora",
+    playerName: null
+  };
+
+  const saved = saveExpedition();
+
+  if (!saved) {
+    showModal(
+      "EXPEDITION ERROR",
+      "The archives could not be updated",
+      "Your browser did not allow the expedition data to be saved. Check your browser storage settings and try again."
+    );
+    return;
+  }
+
+  closeModal();
+
+  showModal(
+    "THE BEGINNING",
+    "An Expedition Awaits",
+    [
+      "The world of Elarion stretches beyond the boundaries of its known maps.",
+      "Seven regions remain within the recognised records. Beyond them lie five unexplained anomalies.",
+      "Your expedition begins here. The first chapter of the journey has yet to be written.",
+      "The main story and playable chapters will be introduced in a later game version."
+    ],
+    [
+      {
+        label: "RETURN TO MENU",
+        callback: closeModal
+      }
+    ]
+  );
+}
+
+
+elements.newGame?.addEventListener("click", () => {
+  showModal(
+    "NEW EXPEDITION",
+    "Begin a New Journey?",
+    [
+      "A new expedition will create a fresh journey record.",
+      "Your existing cartographical surveys will remain saved."
+    ],
+    [
+      {
+        label: "BEGIN EXPEDITION",
+        callback: startNewExpedition
+      },
+      {
+        label: "CANCEL",
+        secondary: true,
+        callback: closeModal
+      }
+    ]
+  );
+});
+
+
+/* =========================================================
+   9. CONTINUE EXPEDITION
+========================================================= */
+
+elements.continueGame?.addEventListener("click", () => {
+  loadExpeditionSave();
+
+  if (!expeditionSave) {
+    showModal(
+      "EXPEDITION RECORDS",
+      "No Expedition Found",
+      [
+        "There is no saved expedition to continue.",
+        "Begin a new expedition to create your first journey record."
+      ]
+    );
+
+    return;
+  }
+
+  showModal(
+    "EXPEDITION RECORDS",
+    "Your Journey Awaits",
+    [
+      "An expedition record has been found.",
+      "Current recorded location: " + expeditionSave.currentLocation + ".",
+      "Your expedition record is saved in this browser."
+    ],
+    [
+      {
+        label: "RETURN TO MENU",
+        callback: closeModal
+      }
+    ]
+  );
+});
+
+
+/* =========================================================
+   10. ARCHIVE
+========================================================= */
+
+elements.journalButton?.addEventListener("click", () => {
+  loadAtlasMapSave();
+
+  const surveyed = atlasMapSave.surveyedRegions.length;
+
+  showModal(
+    "THE ARCHIVES",
+    "Records of Elarion",
+    [
+      "THE KNOWN WORLD",
+      "Seven recognised regions are recorded in the Cartographical Society's archives.",
+      "REGIONAL SURVEYS",
+      surveyed + " of 7 regions have been surveyed in your current map records.",
+      "UNIDENTIFIED TERRITORIES",
+      "Five unexplained cartographical anomalies remain unconfirmed.",
+      "The Archive will expand as new journal, discovery and story systems are introduced."
+    ]
+  );
+});
+
+
+/* =========================================================
+   11. SETTINGS
+========================================================= */
+
+function applySettings() {
+  document.body.classList.toggle(
+    "reduced-motion",
+    atlasSettings.reducedMotion
+  );
+}
+
+
+function openSettings() {
+  const content = document.createElement("div");
+
+  const description = makeParagraph(
+    "Reduced motion disables decorative movement and transitions."
+  );
+
+  const label = document.createElement("label");
+  label.className = "settings-option";
+
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  checkbox.checked = atlasSettings.reducedMotion;
+
+  const labelText = document.createElement("span");
+  labelText.textContent = "REDUCED MOTION";
+
+  checkbox.addEventListener("change", () => {
+    atlasSettings.reducedMotion = checkbox.checked;
+
+    applySettings();
+    saveSettings();
+  });
+
+  label.append(checkbox, labelText);
+  content.append(description, label);
+
+  showModal(
+    "PREFERENCES",
+    "Settings",
+    content,
+    [
+      {
+        label: "CLOSE",
+        callback: closeModal
+      }
+    ]
+  );
+}
+
+
+elements.settingsButton?.addEventListener("click", openSettings);
+
+
+/* =========================================================
+   12. CREDITS
+========================================================= */
+
+elements.creditsButton?.addEventListener("click", () => {
+  showModal(
+    "THE CARTOGRAPHICAL SOCIETY",
+    "ATLAS: THE LOST CONTINENTS",
+    [
+      "A fantasy exploration RPG set in Elarion.",
+      "Created as an independent HTML, CSS and JavaScript project.",
+      "Version 0.1 — The Expedition Menu.",
+      "Version 0.2 — The World Map.",
+      "The journey is only beginning."
+    ]
+  );
+});
+
+
+/* =========================================================
+   13. MAP WELCOME PANEL
+========================================================= */
 
 function showMapWelcome() {
-  if (!mapDetails) return;
+  if (!elements.mapDetails) return;
 
-  mapDetails.innerHTML = `
-    <div class="map-detail-content">
+  elements.mapDetails.replaceChildren();
 
-      <span class="map-detail-kicker">
-        CARTOGRAPHER'S ARCHIVE
-      </span>
+  const symbol = document.createElement("div");
+  symbol.className = "empty-map-symbol";
+  symbol.textContent = "✧";
 
-      <h2>Elarion</h2>
+  const heading = document.createElement("h2");
+  heading.textContent = "THE KNOWN WORLD";
 
-      <p>
-        Seven recognised regions. Five unexplained anomalies.
-        An entire world waiting to be understood.
-      </p>
+  const first = makeParagraph(
+    "Seven recognised regions are recorded in the archives of Elarion.",
+    "panel-description"
+  );
 
-      <p class="map-detail-hint">
-        Select a region on the map to examine its records.
-      </p>
+  const second = makeParagraph(
+    "Select a region on the map to examine its geographical records.",
+    "panel-description"
+  );
 
-    </div>
-  `;
+  elements.mapDetails.append(
+    symbol,
+    heading,
+    first,
+    second
+  );
+
+  document.querySelectorAll(".map-region").forEach(region => {
+    region.classList.remove("selected");
+  });
 }
 
 
 /* =========================================================
-   8. REGION SELECTION
-   ========================================================= */
+   14. REGION SELECTION
+========================================================= */
 
-function selectAtlasRegion(regionId) {
+function selectAtlasRegion(regionId, shouldSave = true) {
   const region = atlasRegions[regionId];
 
-  if (!region || !mapDetails) return;
+  if (!region || !elements.mapDetails) return;
 
   atlasMapSave.selectedRegion = regionId;
-  saveAtlasMap();
 
-  // Remove previous selection.
-  document.querySelectorAll(".map-region").forEach(element => {
-    element.classList.remove("selected");
-  });
-
-  // Highlight selected region.
-  const selectedElement = document.getElementById(
-    "region-" + regionId
-  );
-
-  if (selectedElement) {
-    selectedElement.classList.add("selected");
+  if (shouldSave) {
+    saveAtlasMap();
   }
 
-  const hasSurveyed =
+  document.querySelectorAll(".map-region").forEach(element => {
+    element.classList.toggle(
+      "selected",
+      element.dataset.region === regionId
+    );
+  });
+
+  const surveyed =
     atlasMapSave.surveyedRegions.includes(regionId);
 
-  // Display region information.
-  mapDetails.innerHTML = `
-    <div class="map-detail-content">
+  elements.mapDetails.replaceChildren();
 
-      <span class="map-detail-kicker">
-        REGION ${region.symbol}
-      </span>
+  const kicker = document.createElement("span");
+  kicker.className = "map-detail-kicker";
+  kicker.textContent = "REGION " + region.symbol;
 
-      <h2>${region.name}</h2>
+  const symbol = document.createElement("div");
+  symbol.className = "region-symbol";
+  symbol.textContent = region.symbol;
 
-      <h3>${region.title}</h3>
+  const heading = document.createElement("h2");
+  heading.textContent = region.name;
 
-      <p>${region.description}</p>
+  const type = document.createElement("p");
+  type.className = "region-type";
+  type.textContent = region.title.toUpperCase();
 
-      <div class="map-detail-divider"></div>
-
-      <p><strong>GEOGRAPHY</strong></p>
-      <p>${region.geography}</p>
-
-      <p><strong>ARCHIVE RECORD</strong></p>
-      <p>${region.record}</p>
-
-      <div class="map-survey-status">
-        ${hasSurveyed ? "REGION SURVEYED" : "UNSURVEYED REGION"}
-      </div>
-
-      <button
-        class="map-survey-button"
-        id="surveyRegionButton"
-        type="button"
-        ${hasSurveyed ? "disabled" : ""}
-      >
-        ${hasSurveyed ? "SURVEY COMPLETE" : "SURVEY REGION"}
-      </button>
-
-    </div>
-  `;
-
-  const surveyButton = document.getElementById(
-    "surveyRegionButton"
+  const description = makeParagraph(
+    region.description,
+    "panel-description"
   );
 
-  if (surveyButton) {
-    surveyButton.addEventListener("click", () => {
-      surveyAtlasRegion(regionId);
-    });
-  }
-}
+  const divider = document.createElement("div");
+  divider.className = "map-detail-divider";
 
+  const geography = document.createElement("div");
+  geography.className = "region-record";
 
-/* =========================================================
-   9. REGION SURVEY
-   ========================================================= */
+  const geographyLabel = document.createElement("span");
+  geographyLabel.textContent = "GEOGRAPHY";
 
-function surveyAtlasRegion(regionId) {
-  const region = atlasRegions[regionId];
+  const geographyText = document.createElement("p");
+  geographyText.textContent = region.geography;
 
-  if (!region) return;
+  geography.append(geographyLabel, geographyText);
 
-  if (atlasMapSave.surveyedRegions.includes(regionId)) {
-    return;
-  }
+  const record = document.createElement("div");
+  record.className = "region-record";
 
-  atlasMapSave.surveyedRegions.push(regionId);
+  const recordLabel = document.createElement("span");
+  recordLabel.textContent = "ARCHIVE RECORD";
 
-  saveAtlasMap();
-  updateMapProgress();
-  selectAtlasRegion(regionId);
+  const recordText = document.createElement("p");
+  recordText.textContent = region.record;
 
-  if (typeof showModal === "function") {
-    showModal(
-      "REGION SURVEYED",
-      `${region.name} has been added to your expedition records.`
-    );
-  }
-}
+  record.append(recordLabel, recordText);
 
-function updateMapProgress() {
-  const surveyedCount = atlasMapSave.surveyedRegions.length;
+  const status = document.createElement("div");
+  status.className = "region-survey-status";
+  status.textContent = surveyed
+    ? "✓ REGION SURVEYED"
+    : "UNSURVEYED REGION";
 
-  setElementText(
-    mapProgress,
-    `${surveyedCount} / 7 REGIONS SURVEYED`
-  );
-}
+  const surveyButton = document.createElement("button");
+  surveyButton.type = "button";
+  surveyButton.className = "survey-button";
+  surveyButton.id = "surveyRegionButton";
+  surveyButton.disabled = surveyed;
 
+  surveyButton.textContent = surveyed
+    ? "SURVEY COMPLETE"
+    : "SURVEY REGION";
 
-/* =========================================================
-   10. ANOMALY INSPECTION
-   ========================================================= */
-
-function inspectAnomaly(index) {
-  if (
-    !Number.isInteger(index) ||
-    index < 0 ||
-    index >= anomalyMessages.length
-  ) {
-    return;
-  }
-
-  const message = anomalyMessages[index];
-
-  if (typeof showModal === "function") {
-    showModal("UNIDENTIFIED ANOMALY", message);
-  } else {
-    alert(message);
-  }
-}
-
-
-/* =========================================================
-   11. MAP ZOOM
-   ========================================================= */
-
-let mapScale = 1;
-
-const MIN_MAP_SCALE = 0.75;
-const MAX_MAP_SCALE = 2.2;
-const MAP_ZOOM_STEP = 0.15;
-
-let mapTranslateX = 0;
-let mapTranslateY = 0;
-
-function applyMapTransform() {
-  if (!mapWorld) return;
-
-  mapWorld.style.transform =
-    `translate(${mapTranslateX}px, ${mapTranslateY}px) scale(${mapScale})`;
-}
-
-function zoomMap(amount) {
-  mapScale = Math.min(
-    MAX_MAP_SCALE,
-    Math.max(MIN_MAP_SCALE, mapScale + amount)
-  );
-
-  applyMapTransform();
-}
-
-function resetMapView() {
-  mapScale = 1;
-  mapTranslateX = 0;
-  mapTranslateY = 0;
-
-  applyMapTransform();
-}
-
-
-/* =========================================================
-   12. MAP DRAGGING
-   ========================================================= */
-
-let isDraggingMap = false;
-
-let dragStartX = 0;
-let dragStartY = 0;
-
-let initialTranslateX = 0;
-let initialTranslateY = 0;
-
-function stopMapDragging() {
-  isDraggingMap = false;
-
-  if (mapViewport) {
-    mapViewport.classList.remove("dragging");
-  }
-}
-
-if (mapViewport) {
-
-  mapViewport.addEventListener("pointerdown", event => {
-
-    const clickedInteractiveElement = event.target.closest(
-      ".map-region, .lost-anomaly, button"
-    );
-
-    if (clickedInteractiveElement) return;
-
-    isDraggingMap = true;
-
-    dragStartX = event.clientX;
-    dragStartY = event.clientY;
-
-    initialTranslateX = mapTranslateX;
-    initialTranslateY = mapTranslateY;
-
-    mapViewport.classList.add("dragging");
-
-    if (mapViewport.setPointerCapture) {
-      mapViewport.setPointerCapture(event.pointerId);
-    }
-
+  surveyButton.addEventListener("click", () => {
+    surveyAtlasRegion(regionId);
   });
 
-  mapViewport.addEventListener("pointermove", event => {
-
-    if (!isDraggingMap) return;
-
-    mapTranslateX =
-      initialTranslateX + (event.clientX - dragStartX);
-
-    mapTranslateY =
-      initialTranslateY + (event.clientY - dragStartY);
-
-    applyMapTransform();
-
-  });
-
-  mapViewport.addEventListener("pointerup", stopMapDragging);
-
-  mapViewport.addEventListener("pointercancel", stopMapDragging);
-
-  mapViewport.addEventListener(
-    "lostpointercapture",
-    stopMapDragging
-  );
-}
-
-
-/* =========================================================
-   13. NAVIGATION BUTTON EVENTS
-   ========================================================= */
-
-if (mapButton) {
-  mapButton.addEventListener("click", openWorldMap);
-}
-
-if (mapBack) {
-  mapBack.addEventListener("click", returnToMenu);
-}
-
-if (homeBrand) {
-  homeBrand.addEventListener("click", returnToMenu);
-}
-
-
-/* =========================================================
-   14. ZOOM BUTTON EVENTS
-   ========================================================= */
-
-if (zoomIn) {
-  zoomIn.addEventListener("click", () => {
-    zoomMap(MAP_ZOOM_STEP);
-  });
-}
-
-if (zoomOut) {
-  zoomOut.addEventListener("click", () => {
-    zoomMap(-MAP_ZOOM_STEP);
-  });
-}
-
-if (zoomReset) {
-  zoomReset.addEventListener("click", resetMapView);
-}
-
-
-/* =========================================================
-   15. REGION CLICK EVENTS
-   ========================================================= */
-
-Object.keys(atlasRegions).forEach(regionId => {
-
-  const regionElement = document.getElementById(
-    "region-" + regionId
-  );
-
-  if (!regionElement) {
-    console.warn(
-      `ATLAS: Missing map region element: region-${regionId}`
-    );
-    return;
-  }
-
-  regionElement.addEventListener("click", event => {
-    event.stopPropagation();
-    selectAtlasRegion(regionId);
-  });
-
-  regionElement.addEventListener("keydown", event => {
-
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      selectAtlasRegion(regionId);
-    }
-
-  });
-
-});
-
-
-/* =========================================================
-   16. ANOMALY CLICK EVENTS
-   ========================================================= */
-
-document.querySelectorAll(".lost-anomaly").forEach(element => {
-
-  const anomalyIndex = Number(element.dataset.lost);
-
-  if (
-    !Number.isInteger(anomalyIndex) ||
-    anomalyIndex < 0 ||
-    anomalyIndex >= anomalyMessages.length
-  ) {
-    return;
-  }
-
-  element.addEventListener("click", event => {
-    event.stopPropagation();
-    inspectAnomaly(anomalyIndex);
-  });
-
-  element.addEventListener("keydown", event => {
-
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      inspectAnomaly(anomalyIndex);
-    }
-
-  });
-
-});
-
-
-/* =========================================================
-   17. INITIALISE
-   ========================================================= */
-
-loadAtlasMapSave();
-
-updateMapProgress();
-
-console.log("--------------------------------");
-console.log("ATLAS: THE LOST CONTINENTS");
-console.log("Version 0.2 — The World Map");
-console.log("--------------------------------");
-console.log("Known regions:", Object.keys(atlasRegions).length);
-console.log("Hidden anomalies:", lostContinents.length);
-console.log("Map system initialised.");
+  elements.mapDetails.append(
+    kicker,
+    symbol,
+    heading,
+    type,
+    descripti
