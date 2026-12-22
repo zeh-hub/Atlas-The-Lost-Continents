@@ -826,4 +826,501 @@ function selectAtlasRegion(regionId, shouldSave = true) {
     symbol,
     heading,
     type,
-    descripti
+    description,
+    divider,
+    geography,
+    record,
+    status,
+    surveyButton
+  );
+}
+
+
+/* =========================================================
+   15. REGION SURVEY SYSTEM
+========================================================= */
+
+function updateMapProgress() {
+  if (!elements.mapProgress) return;
+
+  const count = atlasMapSave.surveyedRegions.length;
+  elements.mapProgress.textContent = count + "/7";
+}
+
+
+function surveyAtlasRegion(regionId) {
+  if (!atlasRegions[regionId]) return;
+
+  if (!atlasMapSave.surveyedRegions.includes(regionId)) {
+    atlasMapSave.surveyedRegions.push(regionId);
+  }
+
+  atlasMapSave.selectedRegion = regionId;
+
+  const saved = saveAtlasMap();
+
+  updateMapProgress();
+  selectAtlasRegion(regionId, false);
+
+  if (!saved) {
+    showModal(
+      "ARCHIVE WARNING",
+      "Survey not saved",
+      "The region has been surveyed in this session, but your browser could not save the record. Check your browser storage settings."
+    );
+    return;
+  }
+
+  showModal(
+    "CARTOGRAPHICAL RECORD UPDATED",
+    "Survey Complete",
+    [
+      atlasRegions[regionId].name + " has been added to your surveyed regions.",
+      "Your cartographical progress has been saved.",
+      atlasMapSave.surveyedRegions.length + " of 7 recognised regions surveyed."
+    ],
+    [
+      {
+        label: "CONTINUE EXPLORING",
+        callback: closeModal
+      }
+    ]
+  );
+}
+
+
+/* =========================================================
+   16. LOST CONTINENT ANOMALIES
+========================================================= */
+
+function inspectAnomaly(anomalyElement) {
+  if (!anomalyElement) return;
+
+  const rawIndex = anomalyElement.dataset.anomaly;
+  const index = Number(rawIndex);
+
+  const message =
+    Number.isInteger(index) &&
+    index >= 0 &&
+    index < anomalyMessages.length
+      ? anomalyMessages[index]
+      : "The archive contains no reliable information about this location.";
+
+  showModal(
+    "UNIDENTIFIED CARTOGRAPHICAL ANOMALY",
+    "Uncharted Territory",
+    [
+      message,
+      "The location remains unclassified.",
+      "Further investigation is required before its identity can be established."
+    ]
+  );
+}
+
+
+function initialiseMapMarkers() {
+  document.querySelectorAll(".map-region").forEach(regionElement => {
+    const regionId = regionElement.dataset.region;
+
+    if (!atlasRegions[regionId]) return;
+
+    regionElement.addEventListener("click", () => {
+      selectAtlasRegion(regionId);
+    });
+
+    regionElement.addEventListener("keydown", event => {
+      if (
+        event.key === "Enter" ||
+        event.key === " "
+      ) {
+        event.preventDefault();
+        selectAtlasRegion(regionId);
+      }
+    });
+  });
+
+  document.querySelectorAll(".lost-anomaly").forEach(anomalyElement => {
+    anomalyElement.addEventListener("click", () => {
+      inspectAnomaly(anomalyElement);
+    });
+
+    anomalyElement.addEventListener("keydown", event => {
+      if (
+        event.key === "Enter" ||
+        event.key === " "
+      ) {
+        event.preventDefault();
+        inspectAnomaly(anomalyElement);
+      }
+    });
+  });
+}
+
+
+/* =========================================================
+   17. MAP ZOOM AND PAN
+========================================================= */
+
+let mapScale = 1;
+let mapOffsetX = 0;
+let mapOffsetY = 0;
+
+let mapPointerActive = false;
+let mapPointerStartX = 0;
+let mapPointerStartY = 0;
+let mapStartOffsetX = 0;
+let mapStartOffsetY = 0;
+let mapHasMoved = false;
+
+
+function applyMapTransform() {
+  if (!elements.mapWorld) return;
+
+  elements.mapWorld.style.transform =
+    "translate(" +
+    mapOffsetX +
+    "px, " +
+    mapOffsetY +
+    "px) scale(" +
+    mapScale +
+    ")";
+}
+
+
+function resetMapView() {
+  mapScale = 1;
+  mapOffsetX = 0;
+  mapOffsetY = 0;
+
+  applyMapTransform();
+}
+
+
+function changeMapZoom(amount) {
+  const nextScale = Math.min(
+    2.5,
+    Math.max(1, mapScale + amount)
+  );
+
+  if (nextScale === mapScale) return;
+
+  mapScale = nextScale;
+  applyMapTransform();
+}
+
+
+elements.zoomIn?.addEventListener("click", () => {
+  changeMapZoom(0.2);
+});
+
+
+elements.zoomOut?.addEventListener("click", () => {
+  changeMapZoom(-0.2);
+});
+
+
+elements.zoomReset?.addEventListener("click", resetMapView);
+
+
+function finishMapPointer() {
+  if (!mapPointerActive) return;
+
+  mapPointerActive = false;
+
+  elements.mapViewport?.classList.remove("dragging");
+
+  if (elements.mapViewport) {
+    try {
+      if (elements.mapViewport.hasPointerCapture) {
+        elements.mapViewport.releasePointerCapture(
+          activeMapPointerId
+        );
+      }
+    } catch (error) {
+      // Pointer capture may already have been released.
+    }
+  }
+}
+
+
+let activeMapPointerId = null;
+
+
+elements.mapViewport?.addEventListener("pointerdown", event => {
+  if (event.pointerType === "mouse" && event.button !== 0) {
+    return;
+  }
+
+  if (mapScale <= 1) return;
+
+  mapPointerActive = true;
+  mapHasMoved = false;
+
+  activeMapPointerId = event.pointerId;
+
+  mapPointerStartX = event.clientX;
+  mapPointerStartY = event.clientY;
+
+  mapStartOffsetX = mapOffsetX;
+  mapStartOffsetY = mapOffsetY;
+
+  elements.mapViewport.classList.add("dragging");
+
+  try {
+    elements.mapViewport.setPointerCapture(event.pointerId);
+  } catch (error) {
+    // The map can still work without pointer capture.
+  }
+});
+
+
+elements.mapViewport?.addEventListener("pointermove", event => {
+  if (!mapPointerActive) return;
+
+  if (event.pointerId !== activeMapPointerId) return;
+
+  const differenceX = event.clientX - mapPointerStartX;
+  const differenceY = event.clientY - mapPointerStartY;
+
+  if (
+    Math.abs(differenceX) > 3 ||
+    Math.abs(differenceY) > 3
+  ) {
+    mapHasMoved = true;
+  }
+
+  mapOffsetX = mapStartOffsetX + differenceX;
+  mapOffsetY = mapStartOffsetY + differenceY;
+
+  applyMapTransform();
+});
+
+
+elements.mapViewport?.addEventListener("pointerup", finishMapPointer);
+
+elements.mapViewport?.addEventListener(
+  "pointercancel",
+  finishMapPointer
+);
+
+elements.mapViewport?.addEventListener(
+  "lostpointercapture",
+  () => {
+    mapPointerActive = false;
+
+    elements.mapViewport?.classList.remove("dragging");
+  }
+);
+
+
+/* =========================================================
+   18. MAP INTERACTION PROTECTION
+========================================================= */
+
+elements.mapViewport?.addEventListener("click", event => {
+  if (!mapHasMoved) return;
+
+  event.stopPropagation();
+  mapHasMoved = false;
+}, true);
+
+
+/* =========================================================
+   19. STARFIELD
+========================================================= */
+
+function initialiseStarfield() {
+  const canvas = elements.starfield;
+
+  if (!canvas || typeof canvas.getContext !== "function") {
+    return;
+  }
+
+  const context = canvas.getContext("2d");
+
+  if (!context) return;
+
+  let stars = [];
+  let animationFrame = null;
+
+  function createStars() {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+
+    const amount = Math.min(
+      150,
+      Math.max(45, Math.floor((width * height) / 8500))
+    );
+
+    stars = [];
+
+    for (let i = 0; i < amount; i++) {
+      stars.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        radius: Math.random() * 1.2 + 0.25,
+        opacity: Math.random() * 0.55 + 0.15,
+        speed: Math.random() * 0.006 + 0.002,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+  }
+
+
+  function resizeCanvas() {
+    const pixelRatio = Math.min(
+      window.devicePixelRatio || 1,
+      2
+    );
+
+    canvas.width = Math.floor(
+      window.innerWidth * pixelRatio
+    );
+
+    canvas.height = Math.floor(
+      window.innerHeight * pixelRatio
+    );
+
+    canvas.style.width = window.innerWidth + "px";
+    canvas.style.height = window.innerHeight + "px";
+
+    context.setTransform(
+      pixelRatio,
+      0,
+      0,
+      pixelRatio,
+      0,
+      0
+    );
+
+    createStars();
+    drawStars();
+  }
+
+
+  function drawStars() {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+
+    context.clearRect(0, 0, width, height);
+
+    const now = Date.now() * 0.001;
+
+    stars.forEach(star => {
+      const twinkle =
+        0.65 +
+        Math.sin(now * star.speed * 1000 + star.phase) * 0.35;
+
+      context.beginPath();
+
+      context.arc(
+        star.x,
+        star.y,
+        star.radius,
+        0,
+        Math.PI * 2
+      );
+
+      context.fillStyle =
+        "rgba(210, 216, 230, " +
+        Math.max(0.05, star.opacity * twinkle) +
+        ")";
+
+      context.fill();
+    });
+  }
+
+
+  function animateStars() {
+    if (atlasSettings.reducedMotion) {
+      drawStars();
+      animationFrame = null;
+      return;
+    }
+
+    drawStars();
+
+    animationFrame = window.requestAnimationFrame(
+      animateStars
+    );
+  }
+
+
+  function startStarfield() {
+    if (animationFrame !== null) {
+      window.cancelAnimationFrame(animationFrame);
+      animationFrame = null;
+    }
+
+    if (atlasSettings.reducedMotion) {
+      drawStars();
+      return;
+    }
+
+    animationFrame = window.requestAnimationFrame(
+      animateStars
+    );
+  }
+
+
+  window.addEventListener("resize", resizeCanvas);
+
+  resizeCanvas();
+  startStarfield();
+
+  window.addEventListener("atlas-motion-change", startStarfield);
+}
+
+
+/* =========================================================
+   20. SETTINGS APPLICATION
+========================================================= */
+
+const originalApplySettings = applySettings;
+
+applySettings = function () {
+  originalApplySettings();
+
+  window.dispatchEvent(
+    new Event("atlas-motion-change")
+  );
+};
+
+
+/* =========================================================
+   21. APPLICATION INITIALISATION
+========================================================= */
+
+function initialiseAtlas() {
+  loadAtlasMapSave();
+  loadExpeditionSave();
+  loadSettings();
+
+  applySettings();
+
+  updateMapProgress();
+
+  initialiseMapMarkers();
+  initialiseStarfield();
+
+  resetMapView();
+
+  finishLoading();
+}
+
+
+if (document.readyState === "loading") {
+  document.addEventListener(
+    "DOMContentLoaded",
+    initialiseAtlas,
+    { once: true }
+  );
+} else {
+  initialiseAtlas();
+}
+
+
+/* =========================================================
+   END OF ATLAS VERSION 0.2
+========================================================= */
+
