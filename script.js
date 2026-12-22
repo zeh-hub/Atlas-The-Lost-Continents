@@ -507,3 +507,456 @@ function startNewExpedition() {
     );
     return;
   }
+     closeModal();
+
+  showModal(
+    "THE BEGINNING",
+    "An Expedition Awaits",
+    [
+      "The world of Elarion stretches beyond the boundaries of its known maps.",
+      "Seven regions remain within the recognised records. Beyond them lie five unexplained anomalies.",
+      "Your expedition begins here. The first chapter of the journey has yet to be written.",
+      "The main story and playable chapters will be introduced in a later game version."
+    ],
+    [
+      {
+        label: "RETURN TO MENU",
+        callback: closeModal
+      }
+    ]
+  );
+}
+
+
+elements.newGame?.addEventListener("click", () => {
+  showModal(
+    "NEW EXPEDITION",
+    "Begin a New Journey?",
+    [
+      "A new expedition will create a fresh journey record.",
+      "Your existing cartographical surveys will remain saved."
+    ],
+    [
+      {
+        label: "BEGIN EXPEDITION",
+        callback: startNewExpedition
+      },
+      {
+        label: "CANCEL",
+        secondary: true,
+        callback: closeModal
+      }
+    ]
+  );
+});
+
+
+/* =========================================================
+   9. CONTINUE EXPEDITION
+========================================================= */
+
+elements.continueGame?.addEventListener("click", () => {
+  loadExpeditionSave();
+
+  if (!expeditionSave) {
+    showModal(
+      "EXPEDITION RECORDS",
+      "No Expedition Found",
+      [
+        "There is no saved expedition to continue.",
+        "Begin a new expedition to create your first journey record."
+      ]
+    );
+
+    return;
+  }
+
+  showModal(
+    "EXPEDITION RECORDS",
+    "Your Journey Awaits",
+    [
+      "An expedition record has been found.",
+      "Current recorded location: " + expeditionSave.currentLocation + ".",
+      "Your expedition record is saved in this browser."
+    ],
+    [
+      {
+        label: "RETURN TO MENU",
+        callback: closeModal
+      }
+    ]
+  );
+});
+
+
+/* =========================================================
+   10. ARCHIVE
+========================================================= */
+
+elements.journalButton?.addEventListener("click", () => {
+  loadAtlasMapSave();
+
+  const surveyed = atlasMapSave.surveyedRegions.length;
+
+  showModal(
+    "THE ARCHIVES",
+    "Records of Elarion",
+    [
+      "THE KNOWN WORLD",
+      "Seven recognised regions are recorded in the Cartographical Society's archives.",
+      "REGIONAL SURVEYS",
+      surveyed + " of 7 regions have been surveyed in your current map records.",
+      "UNIDENTIFIED TERRITORIES",
+      "Five unexplained cartographical anomalies remain unconfirmed.",
+      "The Archive will expand as new journal, discovery and story systems are introduced."
+    ]
+  );
+});
+
+
+/* =========================================================
+   11. SETTINGS
+========================================================= */
+
+function applySettings() {
+  document.body.classList.toggle(
+    "reduced-motion",
+    atlasSettings.reducedMotion
+  );
+}
+
+
+function openSettings() {
+  const content = document.createElement("div");
+
+  const description = makeParagraph(
+    "Reduced motion disables decorative movement and transitions."
+  );
+
+  const label = document.createElement("label");
+  label.className = "settings-option";
+
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  checkbox.checked = atlasSettings.reducedMotion;
+
+  const labelText = document.createElement("span");
+  labelText.textContent = "REDUCED MOTION";
+
+  checkbox.addEventListener("change", () => {
+    atlasSettings.reducedMotion = checkbox.checked;
+
+    applySettings();
+    saveSettings();
+  });
+
+  label.append(checkbox, labelText);
+  content.append(description, label);
+
+  showModal(
+    "PREFERENCES",
+    "Settings",
+    content,
+    [
+      {
+        label: "CLOSE",
+        callback: closeModal
+      }
+    ]
+  );
+}
+
+
+elements.settingsButton?.addEventListener("click", openSettings);
+
+
+/* =========================================================
+   12. CREDITS
+========================================================= */
+
+elements.creditsButton?.addEventListener("click", () => {
+  showModal(
+    "THE CARTOGRAPHICAL SOCIETY",
+    "ATLAS: THE LOST CONTINENTS",
+    [
+      "A fantasy exploration RPG set in Elarion.",
+      "Created as an independent HTML, CSS and JavaScript project.",
+      "Version 0.1 — The Expedition Menu.",
+      "Version 0.2 — The World Map.",
+      "The journey is only beginning."
+    ]
+  );
+});
+
+
+/* =========================================================
+   13. MAP WELCOME PANEL
+========================================================= */
+
+function showMapWelcome() {
+  if (!elements.mapDetails) return;
+
+  elements.mapDetails.replaceChildren();
+
+  const symbol = document.createElement("div");
+  symbol.className = "empty-map-symbol";
+  symbol.textContent = "✧";
+
+  const heading = document.createElement("h2");
+  heading.textContent = "THE KNOWN WORLD";
+
+  const first = makeParagraph(
+    "Seven recognised regions are recorded in the archives of Elarion.",
+    "panel-description"
+  );
+
+  const second = makeParagraph(
+    "Select a region on the map to examine its geographical records.",
+    "panel-description"
+  );
+
+  elements.mapDetails.append(
+    symbol,
+    heading,
+    first,
+    second
+  );
+
+  document.querySelectorAll(".map-region").forEach(region => {
+    region.classList.remove("selected");
+  });
+}
+
+
+/* =========================================================
+   14. REGION SELECTION
+========================================================= */
+
+function selectAtlasRegion(regionId, shouldSave = true) {
+  const region = atlasRegions[regionId];
+
+  if (!region || !elements.mapDetails) return;
+
+  atlasMapSave.selectedRegion = regionId;
+
+  if (shouldSave) {
+    saveAtlasMap();
+  }
+
+  document.querySelectorAll(".map-region").forEach(element => {
+    element.classList.toggle(
+      "selected",
+      element.dataset.region === regionId
+    );
+  });
+
+  const surveyed =
+    atlasMapSave.surveyedRegions.includes(regionId);
+
+  elements.mapDetails.replaceChildren();
+
+  const kicker = document.createElement("span");
+  kicker.className = "map-detail-kicker";
+  kicker.textContent = "REGION " + region.symbol;
+
+  const symbol = document.createElement("div");
+  symbol.className = "region-symbol";
+  symbol.textContent = region.symbol;
+
+  const heading = document.createElement("h2");
+  heading.textContent = region.name;
+
+  const type = document.createElement("p");
+  type.className = "region-type";
+  type.textContent = region.title.toUpperCase();
+
+  const description = makeParagraph(
+    region.description,
+    "panel-description"
+  );
+
+  const divider = document.createElement("div");
+  divider.className = "map-detail-divider";
+     const geography = document.createElement("div");
+  geography.className = "region-record";
+
+  const geographyLabel = document.createElement("span");
+  geographyLabel.textContent = "GEOGRAPHY";
+
+  const geographyText = document.createElement("p");
+  geographyText.textContent = region.geography;
+
+  geography.append(geographyLabel, geographyText);
+
+  const record = document.createElement("div");
+  record.className = "region-record";
+
+  const recordLabel = document.createElement("span");
+  recordLabel.textContent = "ARCHIVE RECORD";
+
+  const recordText = document.createElement("p");
+  recordText.textContent = region.record;
+
+  record.append(recordLabel, recordText);
+
+  const status = document.createElement("div");
+  status.className = "region-survey-status";
+  status.textContent = surveyed
+    ? "✓ REGION SURVEYED"
+    : "UNSURVEYED REGION";
+
+  const surveyButton = document.createElement("button");
+  surveyButton.type = "button";
+  surveyButton.className = "survey-button";
+  surveyButton.id = "surveyRegionButton";
+  surveyButton.disabled = surveyed;
+
+  surveyButton.textContent = surveyed
+    ? "SURVEY COMPLETE"
+    : "SURVEY REGION";
+
+  surveyButton.addEventListener("click", () => {
+    surveyAtlasRegion(regionId);
+  });
+
+  const exploreButton = document.createElement("button");
+  exploreButton.type = "button";
+  exploreButton.className = "survey-button exploration-entry-button";
+  exploreButton.textContent = "ENTER THE REGION";
+  exploreButton.addEventListener("click", () => openExploration(regionId));
+
+  elements.mapDetails.append(
+    kicker,
+    symbol,
+    heading,
+    type,
+    description,
+    divider,
+    geography,
+    record,
+    status,
+    surveyButton,
+    exploreButton
+  );
+}
+
+
+/* =========================================================
+   15. REGION SURVEY SYSTEM
+========================================================= */
+
+function updateMapProgress() {
+  if (!elements.mapProgress) return;
+
+  const count = atlasMapSave.surveyedRegions.length;
+  elements.mapProgress.textContent = count + "/7";
+}
+
+
+function surveyAtlasRegion(regionId) {
+  if (!atlasRegions[regionId]) return;
+
+  if (!atlasMapSave.surveyedRegions.includes(regionId)) {
+    atlasMapSave.surveyedRegions.push(regionId);
+  }
+
+  atlasMapSave.selectedRegion = regionId;
+
+  const saved = saveAtlasMap();
+
+  updateMapProgress();
+  selectAtlasRegion(regionId, false);
+
+  if (!saved) {
+    showModal(
+      "ARCHIVE WARNING",
+      "Survey not saved",
+      "The region has been surveyed in this session, but your browser could not save the record. Check your browser storage settings."
+    );
+    return;
+  }
+
+  showModal(
+    "CARTOGRAPHICAL RECORD UPDATED",
+    "Survey Complete",
+    [
+      atlasRegions[regionId].name + " has been added to your surveyed regions.",
+      "Your cartographical progress has been saved.",
+      atlasMapSave.surveyedRegions.length + " of 7 recognised regions surveyed."
+    ],
+    [
+      {
+        label: "CONTINUE EXPLORING",
+        callback: closeModal
+      }
+    ]
+  );
+}
+
+
+/* =========================================================
+   16. LOST CONTINENT ANOMALIES
+========================================================= */
+
+function inspectAnomaly(anomalyElement) {
+  if (!anomalyElement) return;
+
+  const rawIndex = anomalyElement.dataset.lost;
+  const index = Number(rawIndex);
+
+  const message =
+    Number.isInteger(index) &&
+    index >= 0 &&
+    index < anomalyMessages.length
+      ? anomalyMessages[index]
+      : "The archive contains no reliable information about this location.";
+
+  showModal(
+    "UNIDENTIFIED CARTOGRAPHICAL ANOMALY",
+    "Uncharted Territory",
+    [
+      message,
+      "The location remains unclassified.",
+      "Further investigation is required before its identity can be established."
+    ]
+  );
+}
+
+
+function initialiseMapMarkers() {
+  document.querySelectorAll(".map-region").forEach(regionElement => {
+    const regionId = regionElement.dataset.region;
+
+    if (!atlasRegions[regionId]) return;
+
+    regionElement.addEventListener("click", () => {
+      selectAtlasRegion(regionId);
+    });
+
+    regionElement.addEventListener("keydown", event => {
+      if (
+        event.key === "Enter" ||
+        event.key === " "
+      ) {
+        event.preventDefault();
+        selectAtlasRegion(regionId);
+      }
+    });
+  });
+
+  document.querySelectorAll(".lost-anomaly").forEach(anomalyElement => {
+    anomalyElement.addEventListener("click", () => {
+      inspectAnomaly(anomalyElement);
+    });
+
+    anomalyElement.addEventListener("keydown", event => {
+      if (
+        event.key === "Enter" ||
+        event.key === " "
+      ) {
+        event.preventDefault();
+        inspectAnomaly(anomalyElement);
+      }
+    });
+  });
+}
