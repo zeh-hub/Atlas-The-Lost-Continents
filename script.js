@@ -1426,3 +1426,381 @@ function showExplorationToast(message) {
     toast.classList.remove("visible");
   }, atlasSettings.reducedMotion ? 1200 : 2400);
 }
+function createExplorationScreen() {
+  if (document.getElementById("explorationScreen")) return;
+
+  const screen = document.createElement("main");
+  screen.id = "explorationScreen";
+  screen.className = "exploration-screen";
+  screen.hidden = true;
+  screen.setAttribute("aria-label", "Exploration");
+
+  screen.innerHTML = `
+    <div class="exploration-heading">
+      <button class="back-button" id="explorationBack" type="button">← WORLD MAP</button>
+      <div class="exploration-heading-title">
+        <p>FIELD JOURNAL · ELARION</p>
+        <h1 id="explorationRegionTitle">REGIONAL EXPEDITION</h1>
+        <span>OBSERVE · INVESTIGATE · DISCOVER</span>
+      </div>
+      <div class="exploration-record"><span id="explorationCount">0</span><small>DISCOVERIES</small></div>
+    </div>
+
+    <section class="exploration-intro">
+      <span class="exploration-intro-mark">✧</span>
+      <div>
+        <p class="exploration-kicker">THE ART OF EXPLORATION</p>
+        <h2>Beyond the Map</h2>
+        <p>Choose a field site. Examine its surroundings, collect clues and uncover what the records have missed.</p>
+      </div>
+    </section>
+
+    <div class="site-grid" id="siteGrid"></div>
+
+    <section class="field-site-panel" id="fieldSitePanel" hidden>
+      <div class="field-site-top">
+        <button class="site-back-button" id="siteBack" type="button">← ALL FIELD SITES</button>
+        <span id="siteStatus">UNSURVEYED</span>
+      </div>
+      <div class="field-scene" id="fieldScene">
+        <div class="scene-orbit"></div>
+        <div class="scene-symbol" id="sceneSymbol">♧</div>
+        <div class="scene-caption" id="sceneCaption">FIELD SITE</div>
+      </div>
+      <div class="field-site-copy">
+        <p class="exploration-kicker" id="siteSubtitle">FIELD NOTES</p>
+        <h2 id="siteTitle">The Wilderness</h2>
+        <p id="siteDescription"></p>
+      </div>
+      <div class="field-progress-wrap">
+        <div class="field-progress-label"><span>INVESTIGATION</span><strong id="fieldProgressText">0 / 5</strong></div>
+        <div class="field-progress-track"><span id="fieldProgressBar"></span></div>
+      </div>
+      <div class="investigation-grid" id="investigationGrid"></div>
+      <div class="field-actions" id="fieldActions"></div>
+      <div class="field-completion" id="fieldCompletion" hidden>
+        <span>✧</span><strong>FIELD SITE DOCUMENTED</strong>
+        <p>Its findings have been added to your expedition records.</p>
+      </div>
+    </section>
+
+    <section class="journal-strip">
+      <div><p class="exploration-kicker">YOUR RECORDS</p><h2>Field Journal</h2></div>
+      <div class="journal-count" id="journalCount">0 ENTRIES</div>
+      <div class="journal-preview" id="journalPreview">Your discoveries will appear here.</div>
+      <button class="journal-open-button" id="openFieldJournal" type="button">OPEN JOURNAL ↗</button>
+    </section>
+    <div class="exploration-toast" id="explorationToast" role="status" aria-live="polite"></div>
+    <footer class="exploration-footer"><span>THE WORLD IS LARGER THAN ITS RECORDS.</span><span>ATLAS · VERSION 0.3</span></footer>
+  `;
+
+  elements.mapScreen.insertAdjacentElement("afterend", screen);
+  document.getElementById("explorationBack").addEventListener("click", returnToWorldMap);
+  document.getElementById("siteBack").addEventListener("click", showSiteGrid);
+  document.getElementById("openFieldJournal").addEventListener("click", openFieldJournal);
+}
+
+function openExploration(regionId) {
+  if (!atlasRegions[regionId]) return;
+  explorationState.regionId = regionId;
+  setVisible(elements.landing, false);
+  setVisible(elements.mapScreen, false);
+  setVisible(document.getElementById("explorationScreen"), true);
+  renderExploration();
+  window.scrollTo({ top: 0, behavior: atlasSettings.reducedMotion ? "instant" : "smooth" });
+}
+
+function returnToWorldMap() {
+  setVisible(document.getElementById("explorationScreen"), false);
+  setVisible(elements.landing, false);
+  setVisible(elements.mapScreen, true);
+  loadAtlasMapSave();
+  updateMapProgress();
+  if (atlasMapSave.selectedRegion) selectAtlasRegion(atlasMapSave.selectedRegion, false);
+  window.scrollTo({ top: 0, behavior: atlasSettings.reducedMotion ? "instant" : "smooth" });
+}
+
+function renderExploration() {
+  const region = atlasRegions[explorationState.regionId];
+  if (!region) return;
+
+  document.getElementById("explorationRegionTitle").textContent = region.name.toUpperCase() + " · " + region.title.toUpperCase();
+  renderSiteGrid();
+  renderJournalSummary();
+}
+
+function renderSiteGrid() {
+  const grid = document.getElementById("siteGrid");
+  const panel = document.getElementById("fieldSitePanel");
+  if (!grid || !panel) return;
+  panel.hidden = true;
+  grid.hidden = false;
+  grid.replaceChildren();
+
+  Object.entries(explorationSiteTypes).forEach(([type, site]) => {
+    const progress = getSiteProgress(explorationState.regionId, type);
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "site-card scene-" + type + (progress.completed ? " site-complete" : "");
+    card.innerHTML = `
+      <span class="site-card-symbol">${site.symbol}</span>
+      <span class="site-card-copy"><strong>${site.name}</strong><small>${site.subtitle}</small></span>
+      <span class="site-card-status">${progress.completed ? "✓ DOCUMENTED" : "ENTER SITE ↗"}</span>
+    `;
+    card.addEventListener("click", () => openFieldSite(type));
+    grid.appendChild(card);
+  });
+}
+
+function showSiteGrid() {
+  renderSiteGrid();
+}
+
+function openFieldSite(type) {
+  if (!explorationSiteTypes[type]) return;
+  explorationState.siteType = type;
+  const site = explorationSiteTypes[type];
+  const region = atlasRegions[explorationState.regionId];
+  const progress = getSiteProgress(explorationState.regionId, type);
+
+  document.getElementById("siteGrid").hidden = true;
+  document.getElementById("fieldSitePanel").hidden = false;
+  document.getElementById("siteTitle").textContent = site.name;
+  document.getElementById("siteSubtitle").textContent = region.name.toUpperCase() + " · " + site.subtitle.toUpperCase();
+  document.getElementById("siteDescription").textContent = site.description;
+  document.getElementById("sceneSymbol").textContent = site.symbol;
+  document.getElementById("sceneCaption").textContent = site.name;
+  document.getElementById("fieldScene").className = "field-scene scene-" + type;
+  document.getElementById("siteStatus").textContent = progress.completed ? "DOCUMENTED" : "FIELDWORK IN PROGRESS";
+
+  renderInvestigation();
+}
+
+function renderInvestigation() {
+  const type = explorationState.siteType;
+  const progress = getSiteProgress(explorationState.regionId, type);
+  const clues = explorationClues[type];
+  const grid = document.getElementById("investigationGrid");
+  const actions = document.getElementById("fieldActions");
+  grid.replaceChildren();
+  actions.replaceChildren();
+
+  clues.forEach(([name, description, journalTitle], index) => {
+    const found = progress.clues.includes(index);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "investigation-card" + (found ? " investigated" : "");
+    button.disabled = found;
+    button.innerHTML = `
+      <span class="investigation-index">0${index + 1}</span>
+      <strong>${found ? "✓ " + name : name}</strong>
+      <small>${found ? "RECORDED IN JOURNAL" : "INVESTIGATE ↗"}</small>
+    `;
+    button.addEventListener("click", () => investigateClue(index));
+    grid.appendChild(button);
+  });
+
+  const puzzleButton = document.createElement("button");
+  puzzleButton.type = "button";
+  puzzleButton.className = "field-action-button";
+  puzzleButton.textContent = progress.puzzleSolved ? "✓ SYMBOL PUZZLE SOLVED" : "✧ EXAMINE THE SYMBOLS";
+  puzzleButton.disabled = progress.puzzleSolved;
+  puzzleButton.addEventListener("click", openFieldPuzzle);
+  actions.appendChild(puzzleButton);
+
+  const encounterButton = document.createElement("button");
+  encounterButton.type = "button";
+  encounterButton.className = "field-action-button secondary";
+  encounterButton.textContent = progress.encounterResolved ? "✓ ENVIRONMENT OBSERVED" : "◌ OBSERVE THE SURROUNDINGS";
+  encounterButton.disabled = progress.encounterResolved;
+  encounterButton.addEventListener("click", resolveFieldEncounter);
+  actions.appendChild(encounterButton);
+
+  const secretButton = document.createElement("button");
+  secretButton.type = "button";
+  secretButton.className = "field-action-button secondary";
+  secretButton.textContent = progress.secretFound ? "✓ HIDDEN PLACE DISCOVERED" : "⌕ SEARCH FOR A HIDDEN PLACE";
+  secretButton.disabled = progress.secretFound || !progress.puzzleSolved;
+  secretButton.addEventListener("click", discoverSecret);
+  actions.appendChild(secretButton);
+
+  const completedCount = progress.clues.length + Number(progress.puzzleSolved) + Number(progress.encounterResolved);
+  document.getElementById("fieldProgressText").textContent = completedCount + " / 5";
+  document.getElementById("fieldProgressBar").style.width = (completedCount / 5 * 100) + "%";
+  document.getElementById("fieldCompletion").hidden = !progress.completed;
+}
+function investigateClue(index) {
+  const type = explorationState.siteType;
+  const clue = explorationClues[type][index];
+  if (!clue) return;
+  const progress = getSiteProgress(explorationState.regionId, type);
+  if (progress.clues.includes(index)) return;
+
+  progress.clues.push(index);
+  const entry = clue[2] + " — " + clue[1];
+  addJournalEntry(entry);
+  saveExploration();
+  renderInvestigation();
+  renderJournalSummary();
+  showExplorationToast("JOURNAL UPDATED · " + clue[0].toUpperCase());
+
+  showModal("FIELD JOURNAL UPDATED", clue[0], [
+    clue[1],
+    "This observation has been recorded in your field journal."
+  ], [{ label: "CONTINUE EXPLORING", callback: closeModal }]);
+  checkSiteCompletion();
+}
+
+function openFieldPuzzle() {
+  const type = explorationState.siteType;
+  const progress = getSiteProgress(explorationState.regionId, type);
+  if (progress.puzzleSolved) return;
+
+  const content = document.createElement("div");
+  content.className = "symbol-puzzle";
+  content.appendChild(makeParagraph("A sequence has been etched into the surface. Choose the symbol that should follow the pattern."));
+  const sequence = document.createElement("div");
+  sequence.className = "puzzle-sequence";
+  ["☾", "❧", "✧", "?"].forEach(symbol => {
+    const span = document.createElement("span");
+    span.textContent = symbol;
+    sequence.appendChild(span);
+  });
+  content.appendChild(sequence);
+  content.appendChild(makeParagraph("The archive's recurring sequence is moon, leaf, star. Which symbol completes it?"));
+
+  const choices = document.createElement("div");
+  choices.className = "puzzle-choices";
+  [["☾", "moon"], ["❧", "leaf"], ["✧", "star"]].forEach(([symbol, answer]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "puzzle-choice";
+    button.textContent = symbol;
+    button.setAttribute("aria-label", answer);
+    button.addEventListener("click", () => {
+      if (answer !== "star") {
+        showExplorationToast("THE MECHANISM DOES NOT RESPOND. TRY AGAIN.");
+        return;
+      }
+      progress.puzzleSolved = true;
+      addJournalEntry("MECHANISM SOLVED — A repeating sequence of moon, leaf and star.");
+      saveExploration();
+      closeModal();
+      renderInvestigation();
+      renderJournalSummary();
+      showExplorationToast("PUZZLE SOLVED · A PASSAGE HAS SHIFTED");
+      checkSiteCompletion();
+    });
+    choices.appendChild(button);
+  });
+  content.appendChild(choices);
+
+  showModal("ENVIRONMENTAL PUZZLE", "The Threefold Sequence", content, [
+    { label: "LEAVE PUZZLE", secondary: true, callback: closeModal }
+  ]);
+}
+
+function resolveFieldEncounter() {
+  const progress = getSiteProgress(explorationState.regionId, explorationState.siteType);
+  if (progress.encounterResolved) return;
+
+  const type = explorationState.siteType;
+  const encounters = {
+    forest: ["A small animal watches from the undergrowth.", "You remain still and observe. After a moment, it disappears between the trees."],
+    ruins: ["A sudden gust moves through the broken structure.", "You wait for the dust to settle and notice a narrow route behind the fallen stone."],
+    settlement: ["A loose shutter moves in the wind.", "You secure the shutter and discover a weathered mark beneath it."],
+    cave: ["A low rumble travels through the cavern.", "You pause in a sheltered recess until the vibrations pass."]
+  };
+  const encounter = encounters[type];
+  progress.encounterResolved = true;
+  addJournalEntry("ENVIRONMENTAL OBSERVATION — " + encounter[1]);
+  saveExploration();
+  renderInvestigation();
+  renderJournalSummary();
+  showModal("FIELD OBSERVATION", "An Unexpected Encounter", [encounter[0], encounter[1], "The observation has been added to your journal."], [
+    { label: "CONTINUE", callback: closeModal }
+  ]);
+  checkSiteCompletion();
+}
+
+function discoverSecret() {
+  const progress = getSiteProgress(explorationState.regionId, explorationState.siteType);
+  if (!progress.puzzleSolved || progress.secretFound) return;
+
+  progress.secretFound = true;
+  const region = atlasRegions[explorationState.regionId];
+  const site = explorationSiteTypes[explorationState.siteType];
+  const discovery = region.name + " · " + site.name + " · Hidden Chamber";
+  if (!explorationState.save.discoveries.includes(discovery)) {
+    explorationState.save.discoveries.push(discovery);
+  }
+  if (!explorationState.save.inventory.includes("Uncatalogued Relic")) {
+    explorationState.save.inventory.push("Uncatalogued Relic");
+  }
+  addJournalEntry("HIDDEN DISCOVERY — A concealed chamber was found in " + site.name.toLowerCase() + " of " + region.name + ". An uncatalogued relic has been recorded.");
+  saveExploration();
+  renderInvestigation();
+  renderJournalSummary();
+  showExplorationToast("HIDDEN DISCOVERY · RELIC RECORDED");
+  showModal("HIDDEN DISCOVERY", "A Forgotten Chamber", [
+    "A concealed space opens beyond the mechanism.",
+    "Inside rests an uncatalogued relic. Its origin remains uncertain.",
+    "The discovery has been added to your expedition inventory and journal."
+  ], [{ label: "RECORD DISCOVERY", callback: closeModal }]);
+  checkSiteCompletion();
+}
+
+function checkSiteCompletion() {
+  const progress = getSiteProgress(explorationState.regionId, explorationState.siteType);
+  if (progress.clues.length === 3 && progress.puzzleSolved && progress.encounterResolved) {
+    if (!progress.completed) {
+      progress.completed = true;
+      addJournalEntry("FIELD SITE COMPLETE — " + explorationSiteTypes[explorationState.siteType].name + " in " + atlasRegions[explorationState.regionId].name + " has been documented.");
+      saveExploration();
+      renderInvestigation();
+      renderJournalSummary();
+      showExplorationToast("FIELD SITE DOCUMENTED");
+    }
+  }
+}
+
+function renderJournalSummary() {
+  const count = explorationState.save.journal.length;
+  const countElement = document.getElementById("journalCount");
+  const preview = document.getElementById("journalPreview");
+  const discoveries = document.getElementById("explorationCount");
+  if (countElement) countElement.textContent = count + (count === 1 ? " ENTRY" : " ENTRIES");
+  if (preview) preview.textContent = count ? explorationState.save.journal[0] : "Your discoveries will appear here.";
+  if (discoveries) discoveries.textContent = explorationState.save.discoveries.length;
+}
+
+function openFieldJournal() {
+  const content = document.createElement("div");
+  content.className = "field-journal-list";
+
+  if (!explorationState.save.journal.length) {
+    content.appendChild(makeParagraph("No field notes have been recorded yet. Enter a field site and investigate its surroundings."));
+  } else {
+    explorationState.save.journal.forEach((entry, index) => {
+      const item = document.createElement("article");
+      item.className = "journal-entry";
+      const number = document.createElement("span");
+      number.textContent = "ENTRY " + String(index + 1).padStart(3, "0");
+      const paragraph = makeParagraph(entry);
+      item.append(number, paragraph);
+      content.appendChild(item);
+    });
+  }
+
+  if (explorationState.save.inventory.length) {
+    const inventoryTitle = makeParagraph("EXPEDITION INVENTORY", "journal-section-title");
+    content.appendChild(inventoryTitle);
+    explorationState.save.inventory.forEach(item => {
+      content.appendChild(makeParagraph("✧ " + item));
+    });
+  }
+
+  showModal("THE FIELD JOURNAL", "Expedition Records", content, [
+    { label: "CLOSE JOURNAL", callback: closeModal }
+  ]);
+}
