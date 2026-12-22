@@ -1722,6 +1722,133 @@ function resolveFieldEncounter() {
   saveExploration();
   renderInvestigation();
   renderJournalSummary();
+     showModal("FIELD OBSERVATION", "An Unexpected Encounter", [encounter[0], encounter[1], "The observation has been added to your journal."], [
+    { label: "CONTINUE", callback: closeModal }
+  ]);
+  checkSiteCompletion();
+}
+
+function discoverSecret() {
+  const progress = getSiteProgress(explorationState.regionId, explorationState.siteType);
+  if (!progress.puzzleSolved || progress.secretFound) return;
+
+  progress.secretFound = true;
+  const region = atlasRegions[explorationState.regionId];
+  const site = explorationSiteTypes[explorationState.siteType];
+  const discovery = region.name + " · " + site.name + " · Hidden Chamber";
+  if (!explorationState.save.discoveries.includes(discovery)) {
+    explorationState.save.discoveries.push(discovery);
+  }
+  if (!explorationState.save.inventory.includes("Uncatalogued Relic")) {
+    explorationState.save.inventory.push("Uncatalogued Relic");
+  }
+  addJournalEntry("HIDDEN DISCOVERY — A concealed chamber was found in " + site.name.toLowerCase() + " of " + region.name + ". An uncatalogued relic has been recorded.");
+  saveExploration();
+  renderInvestigation();
+  renderJournalSummary();
+  showExplorationToast("HIDDEN DISCOVERY · RELIC RECORDED");
+  showModal("HIDDEN DISCOVERY", "A Forgotten Chamber", [
+    "A concealed space opens beyond the mechanism.",
+    "Inside rests an uncatalogued relic. Its origin remains uncertain.",
+    "The discovery has been added to your expedition inventory and journal."
+  ], [{ label: "RECORD DISCOVERY", callback: closeModal }]);
+  checkSiteCompletion();
+}
+
+function checkSiteCompletion() {
+  const progress = getSiteProgress(explorationState.regionId, explorationState.siteType);
+  if (progress.clues.length === 3 && progress.puzzleSolved && progress.encounterResolved) {
+    if (!progress.completed) {
+      progress.completed = true;
+      addJournalEntry("FIELD SITE COMPLETE — " + explorationSiteTypes[explorationState.siteType].name + " in " + atlasRegions[explorationState.regionId].name + " has been documented.");
+      saveExploration();
+      renderInvestigation();
+      renderJournalSummary();
+      showExplorationToast("FIELD SITE DOCUMENTED");
+    }
+  }
+}
+
+function renderJournalSummary() {
+  const count = explorationState.save.journal.length;
+  const countElement = document.getElementById("journalCount");
+  const preview = document.getElementById("journalPreview");
+  const discoveries = document.getElementById("explorationCount");
+  if (countElement) countElement.textContent = count + (count === 1 ? " ENTRY" : " ENTRIES");
+  if (preview) preview.textContent = count ? explorationState.save.journal[0] : "Your discoveries will appear here.";
+  if (discoveries) discoveries.textContent = explorationState.save.discoveries.length;
+}
+
+function openFieldJournal() {
+  const content = document.createElement("div");
+  content.className = "field-journal-list";
+
+  if (!explorationState.save.journal.length) {
+    content.appendChild(makeParagraph("No field notes have been recorded yet. Enter a field site and investigate its surroundings."));
+  } else {
+    explorationState.save.journal.forEach((entry, index) => {
+      const item = document.createElement("article");
+      item.className = "journal-entry";
+      const number = document.createElement("span");
+      number.textContent = "ENTRY " + String(index + 1).padStart(3, "0");
+      const paragraph = makeParagraph(entry);
+      item.append(number, paragraph);
+      content.appendChild(item);
+    });
+  }
+
+  if (explorationState.save.inventory.length) {
+    const inventoryTitle = makeParagraph("EXPEDITION INVENTORY", "journal-section-title");
+    content.appendChild(inventoryTitle);
+    explorationState.save.inventory.forEach(item => {
+      content.appendChild(makeParagraph("✧ " + item));
+    });
+  }
+
+  showModal("THE FIELD JOURNAL", "Expedition Records", content, [
+    { label: "CLOSE JOURNAL", callback: closeModal }
+  ]);
+}
+
+/* =========================================================
+   21. APPLICATION INITIALISATION
+========================================================= */
+
+
+function initialiseAtlas() {
+  loadAtlasMapSave();
+  loadExpeditionSave();
+  loadSettings();
+  loadExplorationSave();
+  createExplorationScreen();
+
+  applySettings();
+
+  updateMapProgress();
+
+  initialiseMapMarkers();
+  initialiseStarfield();
+
+  resetMapView();
+
+  finishLoading();
+}
+
+
+if (document.readyState === "loading") {
+  document.addEventListener(
+    "DOMContentLoaded",
+    initialiseAtlas,
+    { once: true }
+  );
+} else {
+  initialiseAtlas();
+}
+
+
+/* =========================================================
+   END OF ATLAS VERSION 0.2
+========================================================= */
 
 
 
