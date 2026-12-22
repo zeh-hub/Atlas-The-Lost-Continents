@@ -992,6 +992,738 @@ function applyMapTransform() {
     mapScale +
     ")";
 }
+function resetMapView() {
+  mapScale = 1;
+  mapOffsetX = 0;
+  mapOffsetY = 0;
+
+  applyMapTransform();
+}
+
+
+function changeMapZoom(amount) {
+  const nextScale = Math.min(
+    2.5,
+    Math.max(1, mapScale + amount)
+  );
+
+  if (nextScale === mapScale) return;
+
+  mapScale = nextScale;
+  applyMapTransform();
+}
+
+
+elements.zoomIn?.addEventListener("click", () => {
+  changeMapZoom(0.2);
+});
+
+
+elements.zoomOut?.addEventListener("click", () => {
+  changeMapZoom(-0.2);
+});
+
+
+elements.zoomReset?.addEventListener("click", resetMapView);
+
+
+function finishMapPointer() {
+  if (!mapPointerActive) return;
+
+  mapPointerActive = false;
+
+  elements.mapViewport?.classList.remove("dragging");
+
+  if (elements.mapViewport) {
+    try {
+      if (elements.mapViewport.hasPointerCapture) {
+        elements.mapViewport.releasePointerCapture(
+          activeMapPointerId
+        );
+      }
+    } catch (error) {
+      // Pointer capture may already have been released.
+    }
+  }
+}
+
+
+let activeMapPointerId = null;
+
+
+elements.mapViewport?.addEventListener("pointerdown", event => {
+  if (event.pointerType === "mouse" && event.button !== 0) {
+    return;
+  }
+
+  if (mapScale <= 1) return;
+
+  mapPointerActive = true;
+  mapHasMoved = false;
+
+  activeMapPointerId = event.pointerId;
+
+  mapPointerStartX = event.clientX;
+  mapPointerStartY = event.clientY;
+
+  mapStartOffsetX = mapOffsetX;
+  mapStartOffsetY = mapOffsetY;
+
+  elements.mapViewport.classList.add("dragging");
+
+  try {
+    elements.mapViewport.setPointerCapture(event.pointerId);
+  } catch (error) {
+    // The map can still work without pointer capture.
+  }
+});
+
+
+elements.mapViewport?.addEventListener("pointermove", event => {
+  if (!mapPointerActive) return;
+
+  if (event.pointerId !== activeMapPointerId) return;
+
+  const differenceX = event.clientX - mapPointerStartX;
+  const differenceY = event.clientY - mapPointerStartY;
+
+  if (
+    Math.abs(differenceX) > 3 ||
+    Math.abs(differenceY) > 3
+  ) {
+    mapHasMoved = true;
+  }
+
+  mapOffsetX = mapStartOffsetX + differenceX;
+  mapOffsetY = mapStartOffsetY + differenceY;
+
+  applyMapTransform();
+});
+
+
+elements.mapViewport?.addEventListener("pointerup", finishMapPointer);
+
+elements.mapViewport?.addEventListener(
+  "pointercancel",
+  finishMapPointer
+);
+
+elements.mapViewport?.addEventListener(
+  "lostpointercapture",
+  () => {
+    mapPointerActive = false;
+
+    elements.mapViewport?.classList.remove("dragging");
+  }
+);
+
+
+/* =========================================================
+   18. MAP INTERACTION PROTECTION
+========================================================= */
+
+elements.mapViewport?.addEventListener("click", event => {
+  if (!mapHasMoved) return;
+
+  event.stopPropagation();
+  mapHasMoved = false;
+}, true);
+
+
+/* =========================================================
+   19. STARFIELD
+========================================================= */
+
+function initialiseStarfield() {
+  const canvas = elements.starfield;
+
+  if (!canvas || typeof canvas.getContext !== "function") {
+    return;
+  }
+
+  const context = canvas.getContext("2d");
+
+  if (!context) return;
+
+  let stars = [];
+  let animationFrame = null;
+
+  function createStars() {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+
+    const amount = Math.min(
+      150,
+      Math.max(45, Math.floor((width * height) / 8500))
+    );
+
+    stars = [];
+
+    for (let i = 0; i < amount; i++) {
+      stars.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        radius: Math.random() * 1.2 + 0.25,
+        opacity: Math.random() * 0.55 + 0.15,
+        speed: Math.random() * 0.006 + 0.002,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+  }
+
+
+  function resizeCanvas() {
+    const pixelRatio = Math.min(
+      window.devicePixelRatio || 1,
+      2
+    );
+
+    canvas.width = Math.floor(
+      window.innerWidth * pixelRatio
+    );
+
+    canvas.height = Math.floor(
+      window.innerHeight * pixelRatio
+    );
+
+    canvas.style.width = window.innerWidth + "px";
+    canvas.style.height = window.innerHeight + "px";
+
+    context.setTransform(
+      pixelRatio,
+      0,
+      0,
+      pixelRatio,
+      0,
+      0
+    );
+
+    createStars();
+    drawStars();
+  }
+
+
+  function drawStars() {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+
+    context.clearRect(0, 0, width, height);
+
+    const now = Date.now() * 0.001;
+
+    stars.forEach(star => {
+      const twinkle =
+        0.65 +
+        Math.sin(now * star.speed * 1000 + star.phase) * 0.35;
+
+      context.beginPath();
+
+      context.arc(
+        star.x,
+        star.y,
+        star.radius,
+        0,
+        Math.PI * 2
+      );
+
+      context.fillStyle =
+        "rgba(210, 216, 230, " +
+        Math.max(0.05, star.opacity * twinkle) +
+        ")";
+
+      context.fill();
+    });
+  }
+
+
+  function animateStars() {
+    if (atlasSettings.reducedMotion) {
+      drawStars();
+      animationFrame = null;
+      return;
+    }
+
+    drawStars();
+
+    animationFrame = window.requestAnimationFrame(
+      animateStars
+    );
+  }
+
+
+  function startStarfield() {
+    if (animationFrame !== null) {
+      window.cancelAnimationFrame(animationFrame);
+      animationFrame = null;
+    }
+
+    if (atlasSettings.reducedMotion) {
+      drawStars();
+      return;
+    }
+
+    animationFrame = window.requestAnimationFrame(
+      animateStars
+    );
+  }
+
+
+  window.addEventListener("resize", resizeCanvas);
+
+  resizeCanvas();
+  startStarfield();
+
+  window.addEventListener("atlas-motion-change", startStarfield);
+}
+
+
+/* =========================================================
+   20. SETTINGS APPLICATION
+========================================================= */
+
+const originalApplySettings = applySettings;
+
+applySettings = function () {
+  originalApplySettings();
+
+  window.dispatchEvent(
+    new Event("atlas-motion-change")
+  );
+};
+
+
+
+/* =========================================================
+   20. VERSION 0.3 — THE ART OF EXPLORATION
+   All exploration data is stored separately from V0.1/V0.2.
+========================================================= */
+
+const EXPLORATION_SAVE_KEY = "atlas_exploration_v1";
+
+const explorationSiteTypes = {
+  forest: {
+    name: "THE WILDERNESS",
+    subtitle: "A living landscape",
+    description: "Follow the quiet traces through an unfamiliar stretch of wilderness.",
+    symbol: "♧",
+    atmosphere: "forest"
+  },
+  ruins: {
+    name: "THE FORGOTTEN RUINS",
+    subtitle: "A place out of time",
+    description: "Examine the surviving structures and the marks left by an older age.",
+    symbol: "⌂",
+    atmosphere: "ruins"
+  },
+  settlement: {
+    name: "THE OLD SETTLEMENT",
+    subtitle: "Echoes of ordinary lives",
+    description: "Search the abandoned buildings for records, tools and signs of its former inhabitants.",
+    symbol: "⌖",
+    atmosphere: "settlement"
+  },
+  cave: {
+    name: "THE HOLLOW",
+    subtitle: "Beneath the surface",
+    description: "Explore a sheltered cavern where the stone holds unusual markings.",
+    symbol: "◈",
+    atmosphere: "cave"
+  }
+};
+
+const explorationClues = {
+  forest: [
+    ["Unusual Bark", "A pale mark crosses the bark in a deliberate pattern. It does not appear to be natural.", "FIELD NOTE · BOTANICAL MARK"],
+    ["Stone Cairn", "Several stones have been arranged with care. The smallest one bears a faint symbol.", "FIELD NOTE · STONE MARKER"],
+    ["Quiet Pool", "The water is unusually still. Beneath the surface, a line of old lettering catches the light.", "FIELD NOTE · WATERLINE INSCRIPTION"]
+  ],
+  ruins: [
+    ["Broken Pillar", "A repeated emblem is carved into the surviving edge of the pillar.", "FIELD NOTE · ARCHITECTURAL MARK"],
+    ["Fallen Tablet", "The tablet is incomplete, but its remaining lines form a recognisable sequence.", "FIELD NOTE · FRAGMENT"],
+    ["Sealed Plinth", "A shallow recess suggests that an object once rested here.", "FIELD NOTE · EMPTY RECESS"]
+  ],
+  settlement: [
+    ["Abandoned Desk", "A folded note has been left beneath a layer of dust. Its final sentence is missing.", "FIELD NOTE · PERSONAL RECORD"],
+    ["Old Noticeboard", "The faded notices reveal a route once used by the settlement.", "FIELD NOTE · LOCAL ROUTE"],
+    ["Workshop Shelf", "A small mechanism has been carefully dismantled and stored here.", "FIELD NOTE · MECHANICAL PARTS"]
+  ],
+  cave: [
+    ["Crystal Vein", "The mineral layers form a repeating pattern along the cavern wall.", "FIELD NOTE · MINERAL PATTERN"],
+    ["Echoing Chamber", "A faint draft moves through a narrow opening behind the stone.", "FIELD NOTE · AIR CURRENT"],
+    ["Carved Wall", "Three symbols have been cut into the rock, each at a different height.", "FIELD NOTE · CAVERN INSCRIPTION"]
+  ]
+};
+
+const explorationState = {
+  regionId: null,
+  siteType: "forest",
+  save: {
+    sites: {},
+    journal: [],
+    discoveries: [],
+    inventory: []
+  }
+};
+
+function loadExplorationSave() {
+  const raw = readStorage(EXPLORATION_SAVE_KEY);
+  if (!raw) return;
+
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return;
+
+    explorationState.save = {
+      sites: parsed.sites && typeof parsed.sites === "object" ? parsed.sites : {},
+      journal: Array.isArray(parsed.journal) ? parsed.journal.filter(item => typeof item === "string") : [],
+      discoveries: Array.isArray(parsed.discoveries) ? parsed.discoveries.filter(item => typeof item === "string") : [],
+      inventory: Array.isArray(parsed.inventory) ? parsed.inventory.filter(item => typeof item === "string") : []
+    };
+  } catch (error) {
+    console.warn("ATLAS: Exploration records could not be loaded.", error);
+  }
+}
+
+function saveExploration() {
+  return writeStorage(EXPLORATION_SAVE_KEY, JSON.stringify(explorationState.save));
+}
+
+function getSiteKey(regionId, siteType) {
+  return regionId + ":" + siteType;
+}
+
+function getSiteProgress(regionId, siteType) {
+  const key = getSiteKey(regionId, siteType);
+  if (!explorationState.save.sites[key]) {
+    explorationState.save.sites[key] = {
+      clues: [],
+      puzzleSolved: false,
+      encounterResolved: false,
+      secretFound: false,
+      completed: false
+    };
+  }
+
+  const progress = explorationState.save.sites[key];
+  if (!Array.isArray(progress.clues)) progress.clues = [];
+  progress.puzzleSolved = Boolean(progress.puzzleSolved);
+  progress.encounterResolved = Boolean(progress.encounterResolved);
+  progress.secretFound = Boolean(progress.secretFound);
+  progress.completed = Boolean(progress.completed);
+  return progress;
+}
+
+function addJournalEntry(entry) {
+  if (!explorationState.save.journal.includes(entry)) {
+    explorationState.save.journal.unshift(entry);
+  }
+}
+
+function showExplorationToast(message) {
+  const toast = document.getElementById("explorationToast");
+  if (!toast) return;
+  toast.textContent = message;
+  toast.classList.add("visible");
+  window.clearTimeout(showExplorationToast.timer);
+  showExplorationToast.timer = window.setTimeout(() => {
+    toast.classList.remove("visible");
+  }, atlasSettings.reducedMotion ? 1200 : 2400);
+}
+
+function createExplorationScreen() {
+  if (document.getElementById("explorationScreen")) return;
+
+  const screen = document.createElement("main");
+  screen.id = "explorationScreen";
+  screen.className = "exploration-screen";
+  screen.hidden = true;
+  screen.setAttribute("aria-label", "Exploration");
+
+  screen.innerHTML = `
+    <div class="exploration-heading">
+      <button class="back-button" id="explorationBack" type="button">← WORLD MAP</button>
+      <div class="exploration-heading-title">
+        <p>FIELD JOURNAL · ELARION</p>
+        <h1 id="explorationRegionTitle">REGIONAL EXPEDITION</h1>
+        <span>OBSERVE · INVESTIGATE · DISCOVER</span>
+      </div>
+      <div class="exploration-record"><span id="explorationCount">0</span><small>DISCOVERIES</small></div>
+    </div>
+
+    <section class="exploration-intro">
+      <span class="exploration-intro-mark">✧</span>
+      <div>
+              <p class="exploration-kicker">THE ART OF EXPLORATION</p>
+        <h2>Beyond the Map</h2>
+        <p>Choose a field site. Examine its surroundings, collect clues and uncover what the records have missed.</p>
+      </div>
+    </section>
+
+    <div class="site-grid" id="siteGrid"></div>
+
+    <section class="field-site-panel" id="fieldSitePanel" hidden>
+      <div class="field-site-top">
+        <button class="site-back-button" id="siteBack" type="button">← ALL FIELD SITES</button>
+        <span id="siteStatus">UNSURVEYED</span>
+      </div>
+      <div class="field-scene" id="fieldScene">
+        <div class="scene-orbit"></div>
+        <div class="scene-symbol" id="sceneSymbol">♧</div>
+        <div class="scene-caption" id="sceneCaption">FIELD SITE</div>
+      </div>
+      <div class="field-site-copy">
+        <p class="exploration-kicker" id="siteSubtitle">FIELD NOTES</p>
+        <h2 id="siteTitle">The Wilderness</h2>
+        <p id="siteDescription"></p>
+      </div>
+      <div class="field-progress-wrap">
+        <div class="field-progress-label"><span>INVESTIGATION</span><strong id="fieldProgressText">0 / 5</strong></div>
+        <div class="field-progress-track"><span id="fieldProgressBar"></span></div>
+      </div>
+      <div class="investigation-grid" id="investigationGrid"></div>
+      <div class="field-actions" id="fieldActions"></div>
+      <div class="field-completion" id="fieldCompletion" hidden>
+        <span>✧</span><strong>FIELD SITE DOCUMENTED</strong>
+        <p>Its findings have been added to your expedition records.</p>
+      </div>
+    </section>
+
+    <section class="journal-strip">
+      <div><p class="exploration-kicker">YOUR RECORDS</p><h2>Field Journal</h2></div>
+      <div class="journal-count" id="journalCount">0 ENTRIES</div>
+      <div class="journal-preview" id="journalPreview">Your discoveries will appear here.</div>
+      <button class="journal-open-button" id="openFieldJournal" type="button">OPEN JOURNAL ↗</button>
+    </section>
+    <div class="exploration-toast" id="explorationToast" role="status" aria-live="polite"></div>
+    <footer class="exploration-footer"><span>THE WORLD IS LARGER THAN ITS RECORDS.</span><span>ATLAS · VERSION 0.3</span></footer>
+  `;
+
+  elements.mapScreen.insertAdjacentElement("afterend", screen);
+  document.getElementById("explorationBack").addEventListener("click", returnToWorldMap);
+  document.getElementById("siteBack").addEventListener("click", showSiteGrid);
+  document.getElementById("openFieldJournal").addEventListener("click", openFieldJournal);
+}
+
+function openExploration(regionId) {
+  if (!atlasRegions[regionId]) return;
+  explorationState.regionId = regionId;
+  setVisible(elements.landing, false);
+  setVisible(elements.mapScreen, false);
+  setVisible(document.getElementById("explorationScreen"), true);
+  renderExploration();
+  window.scrollTo({ top: 0, behavior: atlasSettings.reducedMotion ? "instant" : "smooth" });
+}
+
+function returnToWorldMap() {
+  setVisible(document.getElementById("explorationScreen"), false);
+  setVisible(elements.landing, false);
+  setVisible(elements.mapScreen, true);
+  loadAtlasMapSave();
+  updateMapProgress();
+  if (atlasMapSave.selectedRegion) selectAtlasRegion(atlasMapSave.selectedRegion, false);
+  window.scrollTo({ top: 0, behavior: atlasSettings.reducedMotion ? "instant" : "smooth" });
+}
+
+function renderExploration() {
+  const region = atlasRegions[explorationState.regionId];
+  if (!region) return;
+
+  document.getElementById("explorationRegionTitle").textContent = region.name.toUpperCase() + " · " + region.title.toUpperCase();
+  renderSiteGrid();
+  renderJournalSummary();
+}
+
+function renderSiteGrid() {
+  const grid = document.getElementById("siteGrid");
+  const panel = document.getElementById("fieldSitePanel");
+  if (!grid || !panel) return;
+  panel.hidden = true;
+  grid.hidden = false;
+  grid.replaceChildren();
+
+  Object.entries(explorationSiteTypes).forEach(([type, site]) => {
+    const progress = getSiteProgress(explorationState.regionId, type);
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "site-card scene-" + type + (progress.completed ? " site-complete" : "");
+    card.innerHTML = `
+      <span class="site-card-symbol">${site.symbol}</span>
+      <span class="site-card-copy"><strong>${site.name}</strong><small>${site.subtitle}</small></span>
+      <span class="site-card-status">${progress.completed ? "✓ DOCUMENTED" : "ENTER SITE ↗"}</span>
+    `;
+    card.addEventListener("click", () => openFieldSite(type));
+    grid.appendChild(card);
+  });
+}
+
+function showSiteGrid() {
+  renderSiteGrid();
+}
+
+function openFieldSite(type) {
+  if (!explorationSiteTypes[type]) return;
+  explorationState.siteType = type;
+  const site = explorationSiteTypes[type];
+  const region = atlasRegions[explorationState.regionId];
+  const progress = getSiteProgress(explorationState.regionId, type);
+
+  document.getElementById("siteGrid").hidden = true;
+  document.getElementById("fieldSitePanel").hidden = false;
+  document.getElementById("siteTitle").textContent = site.name;
+  document.getElementById("siteSubtitle").textContent = region.name.toUpperCase() + " · " + site.subtitle.toUpperCase();
+  document.getElementById("siteDescription").textContent = site.description;
+  document.getElementById("sceneSymbol").textContent = site.symbol;
+  document.getElementById("sceneCaption").textContent = site.name;
+  document.getElementById("fieldScene").className = "field-scene scene-" + type;
+  document.getElementById("siteStatus").textContent = progress.completed ? "DOCUMENTED" : "FIELDWORK IN PROGRESS";
+
+  renderInvestigation();
+}
+
+function renderInvestigation() {
+  const type = explorationState.siteType;
+  const progress = getSiteProgress(explorationState.regionId, type);
+  const clues = explorationClues[type];
+  const grid = document.getElementById("investigationGrid");
+  const actions = document.getElementById("fieldActions");
+  grid.replaceChildren();
+  actions.replaceChildren();
+
+  clues.forEach(([name, description, journalTitle], index) => {
+    const found = progress.clues.includes(index);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "investigation-card" + (found ? " investigated" : "");
+    button.disabled = found;
+    button.innerHTML = `
+      <span class="investigation-index">0${index + 1}</span>
+      <strong>${found ? "✓ " + name : name}</strong>
+      <small>${found ? "RECORDED IN JOURNAL" : "INVESTIGATE ↗"}</small>
+    `;
+    button.addEventListener("click", () => investigateClue(index));
+    grid.appendChild(button);
+  });
+
+  const puzzleButton = document.createElement("button");
+  puzzleButton.type = "button";
+  puzzleButton.className = "field-action-button";
+  puzzleButton.textContent = progress.puzzleSolved ? "✓ SYMBOL PUZZLE SOLVED" : "✧ EXAMINE THE SYMBOLS";
+  puzzleButton.disabled = progress.puzzleSolved;
+  puzzleButton.addEventListener("click", openFieldPuzzle);
+  actions.appendChild(puzzleButton);
+
+  const encounterButton = document.createElement("button");
+  encounterButton.type = "button";
+  encounterButton.className = "field-action-button secondary";
+  encounterButton.textContent = progress.encounterResolved ? "✓ ENVIRONMENT OBSERVED" : "◌ OBSERVE THE SURROUNDINGS";
+  encounterButton.disabled = progress.encounterResolved;
+  encounterButton.addEventListener("click", resolveFieldEncounter);
+  actions.appendChild(encounterButton);
+
+  const secretButton = document.createElement("button");
+  secretButton.type = "button";
+  secretButton.className = "field-action-button secondary";
+  secretButton.textContent = progress.secretFound ? "✓ HIDDEN PLACE DISCOVERED" : "⌕ SEARCH FOR A HIDDEN PLACE";
+  secretButton.disabled = progress.secretFound || !progress.puzzleSolved;
+  secretButton.addEventListener("click", discoverSecret);
+  actions.appendChild(secretButton);
+
+  const completedCount = progress.clues.length + Number(progress.puzzleSolved) + Number(progress.encounterResolved);
+  document.getElementById("fieldProgressText").textContent = completedCount + " / 5";
+  document.getElementById("fieldProgressBar").style.width = (completedCount / 5 * 100) + "%";
+  document.getElementById("fieldCompletion").hidden = !progress.completed;
+}
+
+function investigateClue(index) {
+  const type = explorationState.siteType;
+  const clue = explorationClues[type][index];
+  if (!clue) return;
+  const progress = getSiteProgress(explorationState.regionId, type);
+  if (progress.clues.includes(index)) return;
+
+  progress.clues.push(index);
+  const entry = clue[2] + " — " + clue[1];
+  addJournalEntry(entry);
+  saveExploration();
+  renderInvestigation();
+  renderJournalSummary();
+  showExplorationToast("JOURNAL UPDATED · " + clue[0].toUpperCase());
+
+  showModal("FIELD JOURNAL UPDATED", clue[0], [
+    clue[1],
+    "This observation has been recorded in your field journal."
+  ], [{ label: "CONTINUE EXPLORING", callback: closeModal }]);
+  checkSiteCompletion();
+}
+
+function openFieldPuzzle() {
+  const type = explorationState.siteType;
+  const progress = getSiteProgress(explorationState.regionId, type);
+  if (progress.puzzleSolved) return;
+
+  const content = document.createElement("div");
+  content.className = "symbol-puzzle";
+  content.appendChild(makeParagraph("A sequence has been etched into the surface. Choose the symbol that should follow the pattern."));
+  const sequence = document.createElement("div");
+  sequence.className = "puzzle-sequence";
+  ["☾", "❧", "✧", "?"].forEach(symbol => {
+    const span = document.createElement("span");
+    span.textContent = symbol;
+    sequence.appendChild(span);
+  });
+  content.appendChild(sequence);
+  content.appendChild(makeParagraph("The archive's recurring sequence is moon, leaf, star. Which symbol completes it?"));
+
+  const choices = document.createElement("div");
+  choices.className = "puzzle-choices";
+  [["☾", "moon"], ["❧", "leaf"], ["✧", "star"]].forEach(([symbol, answer]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "puzzle-choice";
+    button.textContent = symbol;
+    button.setAttribute("aria-label", answer);
+    button.addEventListener("click", () => {
+      if (answer !== "star") {
+        showExplorationToast("THE MECHANISM DOES NOT RESPOND. TRY AGAIN.");
+        return;
+      }
+      progress.puzzleSolved = true;
+      addJournalEntry("MECHANISM SOLVED — A repeating sequence of moon, leaf and star.");
+      saveExploration();
+      closeModal();
+      renderInvestigation();
+      renderJournalSummary();
+      showExplorationToast("PUZZLE SOLVED · A PASSAGE HAS SHIFTED");
+      checkSiteCompletion();
+    });
+    choices.appendChild(button);
+  });
+  content.appendChild(choices);
+
+  showModal("ENVIRONMENTAL PUZZLE", "The Threefold Sequence", content, [
+    { label: "LEAVE PUZZLE", secondary: true, callback: closeModal }
+  ]);
+}
+
+function resolveFieldEncounter() {
+  const progress = getSiteProgress(explorationState.regionId, explorationState.siteType);
+  if (progress.encounterResolved) return;
+
+  const type = explorationState.siteType;
+  const encounters = {
+    forest: ["A small animal watches from the undergrowth.", "You remain still and observe. After a moment, it disappears between the trees."],
+    ruins: ["A sudden gust moves through the broken structure.", "You wait for the dust to settle and notice a narrow route behind the fallen stone."],
+    settlement: ["A loose shutter moves in the wind.", "You secure the shutter and discover a weathered mark beneath it."],
+    cave: ["A low rumble travels through the cavern.", "You pause in a sheltered recess until the vibrations pass."]
+  };
+  const encounter = encounters[type];
+  progress.encounterResolved = true;
+  addJournalEntry("ENVIRONMENTAL OBSERVATION — " + encounter[1]);
+  saveExploration();
+  renderInvestigation();
+  renderJournalSummary();
+
+
 
 
 
