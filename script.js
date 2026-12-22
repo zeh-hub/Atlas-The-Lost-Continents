@@ -1804,3 +1804,364 @@ function openFieldJournal() {
     { label: "CLOSE JOURNAL", callback: closeModal }
   ]);
 }
+/* =========================================================
+   VERSION 0.3.1 — ISOMETRIC REAL-TIME EXPLORATION
+   Additive upgrade: preserves V0.1/V0.2 and V0.3 save data.
+========================================================= */
+
+const isoRuntime = {
+  canvas: null, ctx: null, raf: 0, running: false,
+  player: { x: 8, y: 8, moving: false, facing: "down" },
+  camera: { x: 0, y: 0 }, keys: new Set(), joystick: { x: 0, y: 0, active: false, pointer: null },
+  objects: [], lastTime: 0, width: 0, height: 0, dpr: 1
+};
+
+function isoProject(x, y, z = 0) {
+  const tw = 54, th = 27;
+  return { x: (x - y) * tw / 2, y: (x + y) * th / 2 - z };
+}
+
+function isoSiteObjects(type) {
+  const common = [
+    { id:"clue0", kind:"clue", index:0, x:4, y:4, label:explorationClues[type][0][0], icon:"✧" },
+    { id:"clue1", kind:"clue", index:1, x:12, y:5, label:explorationClues[type][1][0], icon:"⌕" },
+    { id:"clue2", kind:"clue", index:2, x:8, y:11, label:explorationClues[type][2][0], icon:"◈" },
+    { id:"puzzle", kind:"puzzle", x:14, y:10, label:"Ancient mechanism", icon:"✥" },
+    { id:"encounter", kind:"encounter", x:3, y:10, label:"Environmental disturbance", icon:"◌" },
+    { id:"secret", kind:"secret", x:15, y:3, label:"Concealed entrance", icon:"◇" }
+  ];
+  return common;
+}
+
+function isoSceneMarkup() {
+  return `
+    <div class="iso-game-shell">
+      <div class="iso-hud-top">
+        <div class="iso-hud-location"><span class="iso-live-dot"></span><div><small>LIVE FIELD EXPEDITION</small><strong id="isoLocationName">THE WILDERNESS</strong></div></div>
+        <div class="iso-hud-stats"><span id="isoFoundCount">0 / 3 CLUES</span><span id="isoPuzzleStatus">MECHANISM UNKNOWN</span></div>
+      </div>
+      <div class="iso-viewport" id="isoViewport">
+        <canvas id="isoCanvas" aria-label="Isometric exploration world. Use the movement pad or arrow keys to move."></canvas>
+        <div class="iso-scene-vignette"></div>
+        <div class="iso-object-label" id="isoObjectLabel" hidden></div>
+        <div class="iso-interact-hint" id="isoInteractHint">MOVE NEAR AN OBJECT TO INVESTIGATE</div>
+        <div class="iso-scene-title"><span id="isoSceneRegion"></span><strong id="isoSceneSite"></strong></div>
+      </div>
+      <div class="iso-controls-row">
+        <div class="iso-joystick-wrap"><div class="iso-joystick" id="isoJoystick" aria-label="Movement joystick"><div class="iso-stick" id="isoStick"></div></div><small>MOVE</small></div>
+        <div class="iso-action-stack"><button type="button" class="iso-interact-button" id="isoInteract" disabled>INTERACT</button><button type="button" class="iso-exit-button" id="isoExit">← FIELD SITES</button></div>
+      </div>
+      <div class="iso-objectives"><span>FIELD OBJECTIVES</span><div id="isoObjectiveText">Explore the area and investigate the marked surroundings.</div></div>
+      <div class="iso-access-note">TIP: WALK CLOSE TO A MARKER, THEN TAP INTERACT. KEYBOARD: WASD / ARROW KEYS + E.</div>
+    </div>`;
+}
+
+function createExplorationScreen() {
+  if (document.getElementById("explorationScreen")) return;
+  const screen = document.createElement("main");
+  screen.id = "explorationScreen";
+  screen.className = "exploration-screen";
+  screen.hidden = true;
+  screen.setAttribute("aria-label", "Exploration");
+  screen.innerHTML = `
+    <div class="exploration-heading"><button class="back-button" id="explorationBack" type="button">← WORLD MAP</button><div class="exploration-heading-title"><p>FIELD JOURNAL · ELARION</p><h1 id="explorationRegionTitle">REGIONAL EXPEDITION</h1><span>WALK · OBSERVE · INVESTIGATE · DISCOVER</span></div><div class="exploration-record"><span id="explorationCount">0</span><small>DISCOVERIES</small></div></div>
+    <section class="exploration-intro"><span class="exploration-intro-mark">✧</span><div><p class="exploration-kicker">THE ART OF EXPLORATION · 0.3.1</p><h2>Beyond the Map</h2><p>Choose a field site, then explore it directly. Move through the landscape, approach points of interest and uncover what the records have missed.</p></div></section>
+    <div class="site-grid" id="siteGrid"></div>
+    <section class="field-site-panel iso-field-panel" id="fieldSitePanel" hidden>${isoSceneMarkup()}</section>
+    <section class="journal-strip"><div><p class="exploration-kicker">YOUR RECORDS</p><h2>Field Journal</h2></div><div class="journal-count" id="journalCount">0 ENTRIES</div><div class="journal-preview" id="journalPreview">Your discoveries will appear here.</div><button class="journal-open-button" id="openFieldJournal" type="button">OPEN JOURNAL ↗</button></section>
+    <div class="exploration-toast" id="explorationToast" role="status" aria-live="polite"></div><footer class="exploration-footer"><span>THE WORLD IS LARGER THAN ITS RECORDS.</span><span>ATLAS · VERSION 0.3.1</span></footer>`;
+  elements.mapScreen.insertAdjacentElement("afterend", screen);
+  document.getElementById("explorationBack").addEventListener("click", returnToWorldMap);
+  document.getElementById("isoExit").addEventListener("click", showSiteGrid);
+  document.getElementById("openFieldJournal").addEventListener("click", openFieldJournal);
+}
+
+function openFieldSite(type) {
+  if (!explorationSiteTypes[type]) return;
+  explorationState.siteType = type;
+  const site = explorationSiteTypes[type];
+  const region = atlasRegions[explorationState.regionId];
+  document.getElementById("siteGrid").hidden = true;
+  document.getElementById("fieldSitePanel").hidden = false;
+  document.getElementById("isoLocationName").textContent = site.name;
+  document.getElementById("isoSceneRegion").textContent = region.name.toUpperCase();
+  document.getElementById("isoSceneSite").textContent = site.name;
+  isoRuntime.player = { x:8, y:8, moving:false, facing:"down" };
+  isoRuntime.objects = isoSiteObjects(type);
+  bindIsoControls();
+  startIsoWorld();
+  updateIsoHud();
+}
+
+function showSiteGrid() {
+  stopIsoWorld();
+  const panel = document.getElementById("fieldSitePanel");
+  const grid = document.getElementById("siteGrid");
+  if (panel) panel.hidden = true;
+  if (grid) grid.hidden = false;
+  renderSiteGrid();
+}
+
+function renderInvestigation() { updateIsoHud(); }
+
+function updateIsoHud() {
+  const progress = getSiteProgress(explorationState.regionId, explorationState.siteType);
+  const found = progress.clues.length;
+  const count = document.getElementById("isoFoundCount");
+  const puzzle = document.getElementById("isoPuzzleStatus");
+  const interact = document.getElementById("isoInteract");
+  const objective = document.getElementById("isoObjectiveText");
+  if (count) count.textContent = found + " / 3 CLUES";
+  if (puzzle) puzzle.textContent = progress.puzzleSolved ? "MECHANISM ACTIVE" : "MECHANISM UNKNOWN";
+  if (objective) objective.textContent = progress.completed ? "This field site has been fully documented." : "Investigate the three field markers, examine the mechanism and observe your surroundings.";
+  if (interact) interact.disabled = !findNearbyIsoObject();
+}
+
+function bindIsoControls() {
+  const joystick = document.getElementById("isoJoystick");
+  const stick = document.getElementById("isoStick");
+  const interact = document.getElementById("isoInteract");
+  if (!joystick || joystick.dataset.bound === "true") return;
+  joystick.dataset.bound = "true";
+  const moveStick = event => {
+    const rect = joystick.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+    const max = rect.width * .31;
+    let dx = event.clientX - cx, dy = event.clientY - cy;
+    const len = Math.hypot(dx,dy) || 1;
+    if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+    isoRuntime.joystick.x = dx / max;
+    isoRuntime.joystick.y = dy / max;
+    stick.style.transform = `translate(${dx}px, ${dy}px)`;
+  };
+  joystick.addEventListener("pointerdown", event => { event.preventDefault(); isoRuntime.joystick.active = true; isoRuntime.joystick.pointer = event.pointerId; joystick.setPointerCapture(event.pointerId); moveStick(event); });
+  joystick.addEventListener("pointermove", event => { if (isoRuntime.joystick.active && event.pointerId === isoRuntime.joystick.pointer) moveStick(event); });
+  const release = event => { if (event.pointerId !== undefined && event.pointerId !== isoRuntime.joystick.pointer) return; isoRuntime.joystick.active = false; isoRuntime.joystick.x = 0; isoRuntime.joystick.y = 0; isoRuntime.joystick.pointer = null; stick.style.transform = "translate(0,0)"; };
+  joystick.addEventListener("pointerup", release); joystick.addEventListener("pointercancel", release); joystick.addEventListener("lostpointercapture", release);
+  interact.addEventListener("click", interactWithNearestIsoObject);
+  const canvas = document.getElementById("isoCanvas");
+  canvas.addEventListener("pointerdown", event => {
+    const target = findNearbyIsoObject();
+    if (target) interactWithNearestIsoObject();
+  });
+  if (!isoRuntime.keyboardBound) {
+    document.addEventListener("keydown", event => {
+      if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","w","a","s","d","W","A","S","D"].includes(event.key)) { isoRuntime.keys.add(event.key.toLowerCase()); if (event.key.startsWith("Arrow")) event.preventDefault(); }
+      if ((event.key === "e" || event.key === "E" || event.key === "Enter") && !elements.modalBackdrop?.classList.contains("open") && !document.getElementById("fieldSitePanel")?.hidden) interactWithNearestIsoObject();
+    });
+    document.addEventListener("keyup", event => isoRuntime.keys.delete(event.key.toLowerCase()));
+    window.addEventListener("blur", () => isoRuntime.keys.clear());
+    isoRuntime.keyboardBound = true;
+  }
+}
+
+function findNearbyIsoObject() {
+  const p = isoRuntime.player;
+  const progress = getSiteProgress(explorationState.regionId, explorationState.siteType);
+  let best = null, bestDistance = 1.65;
+  isoRuntime.objects.forEach(object => {
+    if (object.kind === "clue" && progress.clues.includes(object.index)) return;
+    if (object.kind === "puzzle" && progress.puzzleSolved) return;
+    if (object.kind === "encounter" && progress.encounterResolved) return;
+    if (object.kind === "secret" && (!progress.puzzleSolved || progress.secretFound)) return;
+    const d = Math.hypot(object.x - p.x, object.y - p.y);
+    if (d < bestDistance) { bestDistance = d; best = object; }
+  });
+  const hint = document.getElementById("isoInteractHint");
+  const label = document.getElementById("isoObjectLabel");
+  const button = document.getElementById("isoInteract");
+  if (hint) hint.textContent = best ? "✧ NEARBY · TAP INTERACT" : "EXPLORE THE LANDSCAPE · APPROACH A MARKER";
+  if (label) { label.hidden = !best; label.textContent = best ? best.icon + "  " + best.label : ""; }
+  if (button) button.disabled = !best;
+  return best;
+}
+
+function interactWithNearestIsoObject() {
+  const object = findNearbyIsoObject();
+  if (!object) { showExplorationToast("MOVE CLOSER TO AN OBJECT FIRST."); return; }
+  if (object.kind === "clue") investigateClue(object.index);
+  else if (object.kind === "puzzle") openFieldPuzzle();
+  else if (object.kind === "encounter") resolveFieldEncounter();
+  else if (object.kind === "secret") discoverSecret();
+  updateIsoHud();
+}
+
+function startIsoWorld() {
+  const canvas = document.getElementById("isoCanvas");
+  if (!canvas) return;
+  isoRuntime.canvas = canvas;
+  isoRuntime.ctx = canvas.getContext("2d");
+  if (!isoRuntime.ctx) return;
+  isoRuntime.running = true;
+  resizeIsoCanvas();
+  if (isoRuntime.raf) cancelAnimationFrame(isoRuntime.raf);
+  isoRuntime.lastTime = performance.now();
+  isoRuntime.raf = requestAnimationFrame(isoFrame);
+}
+
+function stopIsoWorld() {
+  isoRuntime.running = false;
+  if (isoRuntime.raf) cancelAnimationFrame(isoRuntime.raf);
+  isoRuntime.raf = 0;
+  isoRuntime.keys.clear();
+  isoRuntime.joystick.active = false;
+  isoRuntime.joystick.x = isoRuntime.joystick.y = 0;
+}
+
+function resizeIsoCanvas() {
+  const canvas = isoRuntime.canvas;
+  if (!canvas) return;
+  const rect = canvas.getBoundingClientRect();
+  isoRuntime.width = Math.max(320, rect.width);
+  isoRuntime.height = Math.max(320, rect.height);
+  isoRuntime.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  canvas.width = Math.floor(isoRuntime.width * isoRuntime.dpr);
+  canvas.height = Math.floor(isoRuntime.height * isoRuntime.dpr);
+  isoRuntime.ctx.setTransform(isoRuntime.dpr,0,0,isoRuntime.dpr,0,0);
+}
+
+function isoFrame(now) {
+  if (!isoRuntime.running || !isoRuntime.ctx) return;
+  const dt = Math.min(.04, Math.max(0, (now - isoRuntime.lastTime) / 1000));
+  isoRuntime.lastTime = now;
+  updateIsoPlayer(dt);
+  drawIsoWorld(now);
+  isoRuntime.raf = requestAnimationFrame(isoFrame);
+}
+
+function updateIsoPlayer(dt) {
+  const k = isoRuntime.keys, j = isoRuntime.joystick;
+  let dx = j.x + (k.has("d") || k.has("arrowright") ? 1 : 0) - (k.has("a") || k.has("arrowleft") ? 1 : 0);
+  let dy = j.y + (k.has("s") || k.has("arrowdown") ? 1 : 0) - (k.has("w") || k.has("arrowup") ? 1 : 0);
+  const length = Math.hypot(dx,dy);
+  const moving = length > .12;
+  isoRuntime.player.moving = moving;
+  if (moving) {
+    dx /= Math.max(1,length); dy /= Math.max(1,length);
+    const speed = 3.15 * dt;
+    const nx = Math.max(1.2, Math.min(16.8, isoRuntime.player.x + dx * speed));
+    const ny = Math.max(1.2, Math.min(13.8, isoRuntime.player.y + dy * speed));
+    // Simple solid boundaries around large scene structures.
+    const blocked = (x,y) => (x>6.1 && x<9.4 && y>5.5 && y<7.1) || (x>11.7 && x<13.3 && y>8.5 && y<10.1);
+    if (!blocked(nx, isoRuntime.player.y)) isoRuntime.player.x = nx;
+    if (!blocked(isoRuntime.player.x, ny)) isoRuntime.player.y = ny;
+    isoRuntime.player.facing = Math.abs(dx) > Math.abs(dy) ? (dx>0?"right":"left") : (dy>0?"down":"up");
+  }
+  findNearbyIsoObject();
+}
+
+function drawIsoWorld(now) {
+  const ctx = isoRuntime.ctx, w = isoRuntime.width, h = isoRuntime.height;
+  if (!ctx) return;
+  const type = explorationState.siteType;
+  const palettes = {
+    forest:["#233b35","#315348","#496b55","#172b2a","#b9c69b"],
+    ruins:["#393c3b","#56534b","#817b68","#242b2c","#d5c39b"],
+    settlement:["#3d3b36","#625548","#8a7459","#292d30","#d4c09a"],
+    cave:["#252d3a","#394555","#53667a","#171e2a","#9abbd0"]
+  };
+  const c = palettes[type] || palettes.forest;
+  const bg = ctx.createLinearGradient(0,0,0,h); bg.addColorStop(0,c[0]); bg.addColorStop(1,c[3]);
+  ctx.fillStyle=bg; ctx.fillRect(0,0,w,h);
+  const center = isoProject(9,7);
+  const p = isoProject(isoRuntime.player.x,isoRuntime.player.y);
+  const camX = p.x - center.x, camY = p.y - center.y;
+  isoRuntime.camera.x=camX; isoRuntime.camera.y=camY;
+  ctx.save(); ctx.translate(w/2-camX,h*.46-camY);
+  // Isometric diamond ground tiles.
+  for(let y=-2;y<17;y++) for(let x=-2;x<20;x++) {
+    const q=isoProject(x,y); const shade=((x*7+y*11)%5+5)%5;
+    ctx.beginPath(); ctx.moveTo(q.x,q.y); ctx.lineTo(q.x+27,q.y+13.5); ctx.lineTo(q.x,q.y+27); ctx.lineTo(q.x-27,q.y+13.5); ctx.closePath();
+    ctx.fillStyle=shade===0?c[2]:shade===1?c[1]:c[0]; ctx.globalAlpha=.76; ctx.fill(); ctx.globalAlpha=1;
+    ctx.strokeStyle="rgba(220,220,200,.055)";ctx.lineWidth=.6;ctx.stroke();
+  }
+  // Winding pale path.
+  ctx.beginPath(); [[1,8],[4,8],[6,9],[8,9],[10,8],[12,8],[15,7],[18,7]].forEach(([x,y],i)=>{const q=isoProject(x,y);if(!i)ctx.moveTo(q.x,q.y);else ctx.lineTo(q.x,q.y)});ctx.strokeStyle=type==="cave"?"#718394":"#b3a17c";ctx.lineWidth=17;ctx.globalAlpha=.25;ctx.stroke();ctx.globalAlpha=1;
+  // Scene props, drawn in depth order.
+  const props=[];
+  for(let i=0;i<24;i++){const x=(i*7%18)+.3,y=(i*11%14)+.2; if(Math.hypot(x-8,y-8)>2.2)props.push({x,y,kind:type==="forest"?"tree":type==="cave"?"crystal":"pillar",seed:i});}
+  props.push({x:7,y:6,kind:"structure",seed:2},{x:12.4,y:9.2,kind:"structure",seed:4});
+  props.sort((a,b)=>(a.x+a.y)-(b.x+b.y));
+  props.forEach(o=>drawIsoProp(ctx,o,c,now));
+  // Interactive world markers.
+  const progress=getSiteProgress(explorationState.regionId,explorationState.siteType);
+  isoRuntime.objects.forEach(o=>{
+    const done=(o.kind==="clue"&&progress.clues.includes(o.index))||(o.kind==="puzzle"&&progress.puzzleSolved)||(o.kind==="encounter"&&progress.encounterResolved)||(o.kind==="secret"&&progress.secretFound)|| (o.kind==="secret"&&!progress.puzzleSolved);
+    if(done)return;
+    const q=isoProject(o.x,o.y,12); const pulse=1+Math.sin(now*.003+o.x)*.08;
+    ctx.save();ctx.translate(q.x,q.y);ctx.scale(pulse,pulse);
+    ctx.fillStyle="rgba(8,12,16,.35)";ctx.beginPath();ctx.ellipse(0,13,17,7,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="rgba(211,194,151,.16)";ctx.strokeStyle="#d8c69d";ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(0,0,13,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.fillStyle="#f2e6c8";ctx.font="bold 15px Georgia";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(o.icon,0,0);ctx.restore();
+  });
+  // Player shadow and stylised explorer.
+  const pp=isoProject(isoRuntime.player.x,isoRuntime.player.y,0);
+  ctx.fillStyle="rgba(0,0,0,.38)";ctx.beginPath();ctx.ellipse(pp.x,pp.y+9,12,5,0,0,Math.PI*2);ctx.fill();
+  const bob=isoRuntime.player.moving?Math.sin(now*.018)*2:0;
+  ctx.fillStyle="#20242c";ctx.beginPath();ctx.ellipse(pp.x,pp.y-8+bob,8,13,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#c5b28e";ctx.beginPath();ctx.arc(pp.x,pp.y-22+bob,6.5,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#35313a";ctx.fillRect(pp.x-7,pp.y-14+bob,14,5);
+  ctx.restore();
+  // Corner compass and subtle atmospheric vignette.
+  ctx.save();ctx.fillStyle="rgba(10,13,17,.48)";ctx.beginPath();ctx.arc(w-30,30,17,0,Math.PI*2);ctx.fill();ctx.strokeStyle="rgba(220,205,170,.45)";ctx.stroke();ctx.fillStyle="#d8c69d";ctx.font="12px Georgia";ctx.textAlign="center";ctx.fillText("N",w-30,34);ctx.restore();
+}
+
+function drawIsoProp(ctx,o,c,now) {
+  const q=isoProject(o.x,o.y);ctx.save();ctx.translate(q.x,q.y);
+  if(o.kind==="tree") {
+    ctx.fillStyle="#302d29";ctx.fillRect(-3,-32,6,34);
+    ctx.fillStyle="#1a302b";ctx.beginPath();ctx.moveTo(0,-90);ctx.lineTo(-27,-34);ctx.lineTo(25,-34);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#345a48";ctx.beginPath();ctx.moveTo(0,-72);ctx.lineTo(-22,-24);ctx.lineTo(23,-24);ctx.closePath();ctx.fill();
+    ctx.fillStyle="rgba(174,190,143,.14)";ctx.beginPath();ctx.moveTo(0,-68);ctx.lineTo(-8,-38);ctx.lineTo(8,-38);ctx.closePath();ctx.fill();
+  } else if(o.kind==="crystal") {
+    ctx.fillStyle="#627d91";ctx.beginPath();ctx.moveTo(0,-49);ctx.lineTo(-13,-12);ctx.lineTo(1,-4);ctx.lineTo(12,-15);ctx.closePath();ctx.fill();ctx.fillStyle="#a4c2d1";ctx.beginPath();ctx.moveTo(0,-49);ctx.lineTo(1,-4);ctx.lineTo(6,-17);ctx.closePath();ctx.fill();
+  } else if(o.kind==="pillar") {
+    ctx.fillStyle="#55534b";ctx.fillRect(-10,-45,20,43);ctx.fillStyle="#89816d";ctx.fillRect(-14,-49,28,7);ctx.fillStyle="#373b3b";ctx.fillRect(-12,-2,24,5);
+  } else {
+    ctx.fillStyle="#3d3934";ctx.fillRect(-25,-38,50,38);ctx.fillStyle="#766c59";ctx.fillRect(-30,-43,60,8);ctx.fillStyle="#292c30";ctx.fillRect(-9,-28,18,28);ctx.fillStyle="#9a896b";ctx.fillRect(-25,-38,5,38);
+  }
+  ctx.restore();
+}
+
+window.addEventListener("resize", () => { if (isoRuntime.running) resizeIsoCanvas(); });
+
+
+/* =========================================================
+   21. APPLICATION INITIALISATION
+========================================================= */
+
+
+function initialiseAtlas() {
+  loadAtlasMapSave();
+  loadExpeditionSave();
+  loadSettings();
+  loadExplorationSave();
+  createExplorationScreen();
+
+  applySettings();
+
+  updateMapProgress();
+
+  initialiseMapMarkers();
+  initialiseStarfield();
+
+  resetMapView();
+
+  finishLoading();
+}
+
+
+if (document.readyState === "loading") {
+  document.addEventListener(
+    "DOMContentLoaded",
+    initialiseAtlas,
+    { once: true }
+  );
+} else {
+  initialiseAtlas();
+}
+
+
+/* =========================================================
+   END OF ATLAS VERSION 0.3.1 · ISOMETRIC EXPLORATION
+========================================================= */
